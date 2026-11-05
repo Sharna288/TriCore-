@@ -1,0 +1,6 @@
+int age = 20;
+float marks = 85.5;
+
+if (age>= 18){
+    print(age);
+}
