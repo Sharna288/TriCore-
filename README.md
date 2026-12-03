@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Java examples
 
 This workspace contains the Java contribution only. `JavaCompiler.java` is a
@@ -32,3 +33,7 @@ with `java`.
 
 In VS Code, use **Terminal → Run Task** to build the launcher or run a Java
 source file.
+=======
+# TriCore-
+Mini Programming Language Compiler using Flex and Bison — TriCore Team
+>>>>>>> 32e268f9a7c76a286fccbea7257085edd980e394
