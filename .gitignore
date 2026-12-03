@@ -1,0 +1,17 @@
+# Build outputs
+tricore
+tricore.exe
+*.o
+*.obj
+*.exe
+build/
+__pycache__/
+*.py[cod]
+/java/build/
+/java/bin/
+
+# IDE/editor
+.vscode/
+.idea/
+*.swp
+.DS_Store
