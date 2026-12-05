@@ -1,11 +1,17 @@
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 public final class TriCoreLexerTest {
     public static void main(String[] args) throws Exception {
         scansKeywordsIdentifiersAndOperators();
+        scansFullOperatorSetAndIdentifierBoundaries();
+        scansExtendedLiteralsAndSkipsComments();
         tracksSourcePositionAfterNewline();
         rejectsUnsupportedCharacters();
         rejectsMalformedFloatLiteral();
+        rejectsMalformedStringsAndComments();
+        rejectsMissingAndEmptySourceFiles();
         escapesJsonStrings();
         System.out.println("TriCore lexer tests passed.");
     }
@@ -31,13 +37,79 @@ public final class TriCoreLexerTest {
         assert tokens.get(5).lexeme().equals("18");
     }
 
+    private static void scansFullOperatorSetAndIdentifierBoundaries() throws Exception {
+        List<TriCoreLexer.Token> operators = TriCoreLexer.tokenize(
+                "+ - * / % < <= > >= == != && || ! = ; , ( ) { }");
+        assert types(operators).equals(List.of(
+                TriCoreLexer.TokenType.PLUS,
+                TriCoreLexer.TokenType.MINUS,
+                TriCoreLexer.TokenType.STAR,
+                TriCoreLexer.TokenType.SLASH,
+                TriCoreLexer.TokenType.PERCENT,
+                TriCoreLexer.TokenType.LESS,
+                TriCoreLexer.TokenType.LESS_EQUAL,
+                TriCoreLexer.TokenType.GREATER,
+                TriCoreLexer.TokenType.GREATER_EQUAL,
+                TriCoreLexer.TokenType.EQUAL,
+                TriCoreLexer.TokenType.NOT_EQUAL,
+                TriCoreLexer.TokenType.AND,
+                TriCoreLexer.TokenType.OR,
+                TriCoreLexer.TokenType.NOT,
+                TriCoreLexer.TokenType.ASSIGN,
+                TriCoreLexer.TokenType.SEMICOLON,
+                TriCoreLexer.TokenType.COMMA,
+                TriCoreLexer.TokenType.LEFT_PAREN,
+                TriCoreLexer.TokenType.RIGHT_PAREN,
+                TriCoreLexer.TokenType.LEFT_BRACE,
+                TriCoreLexer.TokenType.RIGHT_BRACE,
+                TriCoreLexer.TokenType.EOF));
+
+        List<TriCoreLexer.Token> identifiersAndNumbers = TriCoreLexer.tokenize(
+                "_value2 floatRate9 = 12.5;");
+        assert identifiersAndNumbers.get(0).type() == TriCoreLexer.TokenType.IDENTIFIER;
+        assert identifiersAndNumbers.get(0).lexeme().equals("_value2");
+        assert identifiersAndNumbers.get(1).lexeme().equals("floatRate9");
+        assert identifiersAndNumbers.get(3).type() == TriCoreLexer.TokenType.FLOAT_LITERAL;
+        assert identifiersAndNumbers.get(3).lexeme().equals("12.5");
+    }
+
+    private static void scansExtendedLiteralsAndSkipsComments() throws Exception {
+        String literal = "\"line\\n\\\"quoted\\\"\\\\path\\b\\f\\0\"";
+        String source = "for (bool ready = true; ready && false; ready = !ready) {\r\n"
+                + "\tprint(" + literal + "); // line comment\r\n"
+                + "/* block comment\ncontinues */\r\n}";
+        List<TriCoreLexer.Token> tokens = TriCoreLexer.tokenize(source);
+
+        assert tokens.stream().anyMatch(token -> token.type() == TriCoreLexer.TokenType.KEYWORD
+                && token.lexeme().equals("for"));
+        assert tokens.stream().anyMatch(token ->
+                token.type() == TriCoreLexer.TokenType.BOOLEAN_LITERAL
+                        && token.lexeme().equals("true"));
+        assert tokens.stream().anyMatch(token ->
+                token.type() == TriCoreLexer.TokenType.BOOLEAN_LITERAL
+                        && token.lexeme().equals("false"));
+        TriCoreLexer.Token string = tokens.stream()
+                .filter(token -> token.type() == TriCoreLexer.TokenType.STRING_LITERAL)
+                .findFirst()
+                .orElseThrow();
+        assert string.lexeme().equals(literal);
+        assert tokens.stream().noneMatch(token -> token.lexeme().contains("comment"));
+
+        TriCoreLexer.Token print = tokens.stream()
+                .filter(token -> token.lexeme().equals("print"))
+                .findFirst()
+                .orElseThrow();
+        assert print.line() == 2;
+        assert print.column() == 2;
+    }
+
     private static void tracksSourcePositionAfterNewline() throws Exception {
-        List<TriCoreLexer.Token> tokens = TriCoreLexer.tokenize("int n;\nprint(n);");
+        List<TriCoreLexer.Token> tokens = TriCoreLexer.tokenize("int n;\r\n\tprint(n);");
         TriCoreLexer.Token print = tokens.get(3);
 
         assert print.type() == TriCoreLexer.TokenType.KEYWORD;
         assert print.line() == 2;
-        assert print.column() == 1;
+        assert print.column() == 2;
     }
 
     private static void rejectsUnsupportedCharacters() throws Exception {
@@ -46,6 +118,28 @@ public final class TriCoreLexerTest {
 
     private static void rejectsMalformedFloatLiteral() throws Exception {
         expectLexicalError("float n = 1.;", 1, 12);
+    }
+
+    private static void rejectsMalformedStringsAndComments() throws Exception {
+        expectLexicalError("print(\"unterminated);", 1, 7);
+        expectLexicalError("print(\"bad\\q\");", 1, 11);
+        expectLexicalError("int n;\n /* unterminated", 2, 2);
+    }
+
+    private static void rejectsMissingAndEmptySourceFiles() throws Exception {
+        Path directory = Files.createTempDirectory("tricore-lexer-test");
+        Path sourceFile = directory.resolve("source.tri");
+        try {
+            Files.createFile(sourceFile);
+            expectInputError(sourceFile, "empty");
+
+            Files.writeString(sourceFile, " \t\r\n");
+            expectInputError(sourceFile, "empty");
+            expectInputError(directory.resolve("missing.tri"), "not found");
+        } finally {
+            Files.deleteIfExists(sourceFile);
+            Files.deleteIfExists(directory);
+        }
     }
 
     private static void escapesJsonStrings() {
@@ -65,6 +159,16 @@ public final class TriCoreLexerTest {
         } catch (TriCoreLexer.LexicalException error) {
             assert error.line() == line;
             assert error.column() == column;
+        }
+    }
+
+    private static void expectInputError(Path sourcePath, String expectedMessage)
+            throws Exception {
+        try {
+            TriCoreLexer.readSource(sourcePath);
+            throw new AssertionError("Expected source input error");
+        } catch (TriCoreLexer.SourceInputException error) {
+            assert error.getMessage().contains(expectedMessage);
         }
     }
 }

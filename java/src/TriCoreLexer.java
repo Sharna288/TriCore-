@@ -2,6 +2,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +15,8 @@ public final class TriCoreLexer {
         IDENTIFIER,
         INTEGER_LITERAL,
         FLOAT_LITERAL,
+        BOOLEAN_LITERAL,
+        STRING_LITERAL,
         ASSIGN,
         PLUS,
         MINUS,
@@ -41,12 +44,22 @@ public final class TriCoreLexer {
     record Token(TokenType type, String lexeme, int line, int column) {
     }
 
+    static final class SourceInputException extends Exception {
+        SourceInputException(String message) {
+            super(message);
+        }
+    }
+
     static final class LexicalException extends Exception {
         private final int line;
         private final int column;
 
         LexicalException(char character, int line, int column) {
-            super("unexpected character '" + character + "'");
+            this("unexpected character '" + character + "'", line, column);
+        }
+
+        LexicalException(String message, int line, int column) {
+            super(message);
             this.line = line;
             this.column = column;
         }
@@ -68,6 +81,7 @@ public final class TriCoreLexer {
             Map.entry("if", TokenType.KEYWORD),
             Map.entry("else", TokenType.KEYWORD),
             Map.entry("while", TokenType.KEYWORD),
+            Map.entry("for", TokenType.KEYWORD),
             Map.entry("return", TokenType.KEYWORD),
             Map.entry("print", TokenType.KEYWORD));
 
@@ -103,22 +117,8 @@ public final class TriCoreLexer {
             return;
         }
 
-        String source;
         try {
-            source = Files.readString(sourcePath, StandardCharsets.UTF_8);
-        } catch (IOException | SecurityException error) {
-            String message = "could not read source file: " + error.getMessage();
-            if (jsonOutput) {
-                printJsonError(sourcePath.toString(), "input", message, null,
-                        elapsedMillis(startTime));
-            } else {
-                System.err.println("Error: " + message);
-            }
-            System.exit(2);
-            return;
-        }
-
-        try {
+            String source = readSource(sourcePath);
             List<Token> tokens = tokenize(source);
             if (jsonOutput) {
                 printJsonTokens(sourcePath.toString(), tokens, elapsedMillis(startTime));
@@ -129,6 +129,14 @@ public final class TriCoreLexer {
                             token.type(), token.lexeme(), token.line(), token.column());
                 }
             }
+        } catch (SourceInputException error) {
+            if (jsonOutput) {
+                printJsonError(sourcePath.toString(), "input", error.getMessage(),
+                        null, elapsedMillis(startTime));
+            } else {
+                System.err.println("Input error: " + error.getMessage());
+            }
+            System.exit(2);
         } catch (LexicalException error) {
             if (jsonOutput) {
                 printJsonError(sourcePath.toString(), "lexical", error.getMessage(),
@@ -139,6 +147,23 @@ public final class TriCoreLexer {
             }
             System.exit(1);
         }
+    }
+
+    static String readSource(Path sourcePath) throws SourceInputException {
+        String source;
+        try {
+            source = Files.readString(sourcePath, StandardCharsets.UTF_8);
+        } catch (NoSuchFileException error) {
+            throw new SourceInputException("source file not found: " + sourcePath);
+        } catch (IOException | SecurityException error) {
+            throw new SourceInputException(
+                    "could not read source file: " + error.getMessage());
+        }
+
+        if (source.isBlank()) {
+            throw new SourceInputException("source file is empty");
+        }
+        return source;
     }
 
     private static void printJsonTokens(String source, List<Token> tokens, double durationMs) {
@@ -224,6 +249,10 @@ public final class TriCoreLexer {
                 scanNumber();
                 return;
             }
+            if (character == '"') {
+                scanString();
+                return;
+            }
 
             switch (character) {
                 case '=' -> addToken(match('=') ? TokenType.EQUAL : TokenType.ASSIGN);
@@ -247,7 +276,15 @@ public final class TriCoreLexer {
                 case '+' -> addToken(TokenType.PLUS);
                 case '-' -> addToken(TokenType.MINUS);
                 case '*' -> addToken(TokenType.STAR);
-                case '/' -> addToken(TokenType.SLASH);
+                case '/' -> {
+                    if (match('/')) {
+                        skipLineComment();
+                    } else if (match('*')) {
+                        skipBlockComment();
+                    } else {
+                        addToken(TokenType.SLASH);
+                    }
+                }
                 case '%' -> addToken(TokenType.PERCENT);
                 case '(' -> addToken(TokenType.LEFT_PAREN);
                 case ')' -> addToken(TokenType.RIGHT_PAREN);
@@ -264,7 +301,11 @@ public final class TriCoreLexer {
                 advance();
             }
             String lexeme = source.substring(tokenStart(), current);
-            addToken(KEYWORDS.getOrDefault(lexeme, TokenType.IDENTIFIER));
+            if ("true".equals(lexeme) || "false".equals(lexeme)) {
+                addToken(TokenType.BOOLEAN_LITERAL);
+            } else {
+                addToken(KEYWORDS.getOrDefault(lexeme, TokenType.IDENTIFIER));
+            }
         }
 
         private void scanNumber() throws LexicalException {
@@ -284,6 +325,51 @@ public final class TriCoreLexer {
                 }
             }
             addToken(type);
+        }
+
+        private void scanString() throws LexicalException {
+            while (!isAtEnd()) {
+                char character = peek();
+                if (character == '"') {
+                    advance();
+                    addToken(TokenType.STRING_LITERAL);
+                    return;
+                }
+                if (character == '\r' || character == '\n') {
+                    throw new LexicalException(
+                            "unterminated string literal", tokenLine, tokenColumn);
+                }
+                if (character == '\\') {
+                    int escapeLine = line;
+                    int escapeColumn = column;
+                    advance();
+                    if (isAtEnd() || !isValidEscape(peek())) {
+                        throw new LexicalException(
+                                "invalid string escape", escapeLine, escapeColumn);
+                    }
+                }
+                advance();
+            }
+            throw new LexicalException("unterminated string literal", tokenLine, tokenColumn);
+        }
+
+        private void skipLineComment() {
+            while (!isAtEnd() && peek() != '\r' && peek() != '\n') {
+                advance();
+            }
+        }
+
+        private void skipBlockComment() throws LexicalException {
+            while (!isAtEnd()) {
+                if (peek() == '*' && peekNext() == '/') {
+                    advance();
+                    advance();
+                    return;
+                }
+                advance();
+            }
+            throw new LexicalException(
+                    "unterminated block comment", tokenLine, tokenColumn);
         }
 
         private void addToken(TokenType type) {
@@ -339,6 +425,12 @@ public final class TriCoreLexer {
         private static boolean isWhitespace(char character) {
             return character == ' ' || character == '\t' || character == '\r'
                     || character == '\n' || character == '\f';
+        }
+
+        private static boolean isValidEscape(char character) {
+            return character == '"' || character == '\\' || character == 'b'
+                    || character == 'f' || character == 'n' || character == 'r'
+                    || character == 't' || character == '0';
         }
 
         private static boolean isAlpha(char character) {

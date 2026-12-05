@@ -83,11 +83,14 @@ java\scripts\run-tricore-lexer.bat java\valid\basic.tri
 java\scripts\test-tricore-lexer.bat
 ```
 
-The lexer recognizes the current keywords, identifiers, integer and decimal
-literals, arithmetic/comparison/logical operators, parentheses, braces,
-commas, and semicolons. It reports token positions using 1-based line and
-column numbers. The `valid/` and `invalid/` folders also include `.tri`
-examples; the invalid lexer sample contains an unsupported character.
+The TriCore lexer recognizes the documented keywords, identifiers, integer,
+decimal, boolean, and escaped string literals, arithmetic/comparison/logical
+operators, punctuation, and line/block comments. It reports token positions
+using 1-based line and column numbers (a tab counts as one column). Missing,
+unreadable, empty, or whitespace-only source files are input errors. Invalid
+characters, string escapes, unterminated strings, and unterminated block
+comments are lexical errors. The `.java` examples are for the JDK-backed
+launcher; this lexer scans `.tri` language syntax, not Java syntax.
 
 ## Structured output for frontend/backend clients
 

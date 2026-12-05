@@ -18,10 +18,11 @@ identifier recognition, integer and decimal-number scanning, operators and
 punctuation, lexical diagnostics, readable token table, JSON output, and
 focused lexer tests.
 
-The current lexer does not yet support string literals, comments, dedicated
-`true`/`false` tokens, or the `for` keyword. Empty files currently produce an
-EOF token rather than an empty-file error. These are follow-up items if they
-are required by the agreed language specification.
+The lexer also recognizes `for`, dedicated `true`/`false` literals, escaped
+strings, and line/block comments. Missing, unreadable, empty, and whitespace-
+only source files are rejected. These cases are covered by focused tests.
+Java-language `.java` samples remain separate JDK launcher inputs; the
+TriCore lexer does not parse Java syntax.
 
 ## Shared input/output contract
 

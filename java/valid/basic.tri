@@ -1,6 +1,7 @@
-int age = 20;
-float marks = 85.5;
-
-if (age >= 18) {
-    print(age);
+bool active = true;
+for (int i = 0; i < 3; i = i + 1) {
+    // The string token preserves its escape sequences.
+    print("item\n");
 }
+/* Block comments are skipped across
+   multiple lines. */
