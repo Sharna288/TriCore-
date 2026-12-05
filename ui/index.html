@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101522">
+    <title>TriCore | Compiler Lab</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="TriCore home">
+          <span class="brand-mark">T</span>
+          <span>TriCore</span>
+        </a>
+        <span class="project-label">COMPILER LAB</span>
+        <span class="status"><span class="status-dot"></span> Static preview</span>
+      </header>
+
+      <main>
+        <section class="intro">
+          <p class="eyebrow">ONE WORKSPACE. THREE LANGUAGES.</p>
+          <h1>Build, explore, <span>compile.</span></h1>
+          <p class="intro-copy">
+            A shared workspace for the TriCore team to bring Java, C, and C++
+            compiler work together.
+          </p>
+        </section>
+
+        <section class="language-grid" aria-label="Language modules">
+          <article class="language-card selected">
+            <div class="card-top">
+              <span class="language-icon java-icon">J</span>
+              <span class="module-state">IN PROGRESS</span>
+            </div>
+            <h2>Java</h2>
+            <p>TriCore lexer, Java launcher, and test examples</p>
+            <span class="card-owner">JAVA MODULE</span>
+          </article>
+          <article class="language-card">
+            <div class="card-top">
+              <span class="language-icon c-icon">C</span>
+              <span class="module-state">LEXER AVAILABLE</span>
+            </div>
+            <h2>C</h2>
+            <p>TriCore lexical analyzer</p>
+            <span class="card-owner">C MODULE</span>
+          </article>
+          <article class="language-card upcoming">
+            <div class="card-top">
+              <span class="language-icon cpp-icon">C++</span>
+              <span class="module-state">COMING SOON</span>
+            </div>
+            <h2>C++</h2>
+            <p>Team module being integrated</p>
+            <span class="card-owner">C++ MODULE</span>
+          </article>
+        </section>
+
+        <section class="workspace" aria-label="Compiler workspace preview">
+          <div class="workspace-heading">
+            <div>
+              <p class="eyebrow">WORKSPACE PREVIEW</p>
+              <h2>TriCore source</h2>
+            </div>
+            <button type="button" disabled title="Compiler integration is coming soon">
+              Run compiler <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <div class="editor-frame">
+            <div class="editor-bar">
+              <span class="file-tab"><span class="file-dot"></span> main.tri</span>
+              <span class="editor-language">TRICORE</span>
+            </div>
+            <div class="editor-content">
+              <ol class="line-numbers" aria-hidden="true">
+                <li>1</li><li>2</li><li>3</li><li>4</li><li>5</li>
+              </ol>
+              <pre><code><span class="code-keyword">int</span> age = <span class="code-number">20</span>;
+<span class="code-keyword">float</span> marks = <span class="code-number">85.5</span>;
+
+<span class="code-keyword">if</span> (age &gt;= <span class="code-number">18</span>) {
+  <span class="code-keyword">print</span>(age);
+}</code></pre>
+            </div>
+            <div class="output-preview">
+              <span class="output-label">OUTPUT</span>
+              <p>Build and run integration will appear here.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>TriCore Compiler Lab</span>
+        <span>Static UI <span class="footer-divider">/</span> Compiler integration pending</span>
+      </footer>
+    </div>
+  </body>
+</html>

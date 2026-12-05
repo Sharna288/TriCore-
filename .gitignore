@@ -1,67 +1,36 @@
-<<<<<<< HEAD
 # Build outputs
 tricore
 tricore.exe
-*.o
-*.obj
-*.exe
+c/build/
 build/
-__pycache__/
-*.py[cod]
-/java/build/
-/java/bin/
-
-# IDE/editor
-.vscode/
-.idea/
-*.swp
-.DS_Store
-=======
-# Prerequisites
-*.d
-
-# Object files
 *.o
 *.ko
 *.obj
 *.elf
-
-# Linker output
 *.ilk
 *.map
 *.exp
-
-# Precompiled Headers
 *.gch
 *.pch
-
-# Libraries
 *.lib
 *.a
 *.la
 *.lo
-
-# Shared objects (inc. Windows DLLs)
 *.dll
 *.so
 *.so.*
 *.dylib
-
-# Executables
 *.exe
 *.out
 *.app
 *.i*86
 *.x86_64
 *.hex
-
-# Debug files
+*.d
 *.dSYM/
 *.su
 *.idb
 *.pdb
-
-# Kernel Module Compile Results
 *.mod*
 *.cmd
 .tmp_versions/
@@ -69,7 +38,15 @@ modules.order
 Module.symvers
 Mkfile.old
 dkms.conf
-
-# debug information files
 *.dwo
->>>>>>> 32e268f9a7c76a286fccbea7257085edd980e394
+__pycache__/
+*.py[cod]
+/java/build/
+/java/bin/
+
+# IDE/editor
+/.vscode/*
+!/.vscode/tasks.json
+.idea/
+*.swp
+.DS_Store

@@ -1,0 +1,69 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Java: Build launcher",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\build.bat"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "Java: Run source file",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\run.bat", "${input:javaFile}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Java: Build TriCore lexer",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\build-tricore-lexer.bat"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Java: Run TriCore lexer",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\run-tricore-lexer.bat", "${input:triFile}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Java: Run TriCore lexer (JSON)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\run-tricore-lexer.bat", "--json", "${input:triFile}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Java: Test TriCore lexer",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\test-tricore-lexer.bat"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "javaFile",
+      "type": "promptString",
+      "description": "Java source file path (relative to workspace root)",
+      "default": "java\\valid\\basic_java.java"
+    },
+    {
+      "id": "triFile",
+      "type": "promptString",
+      "description": "TriCore source file path (relative to workspace root)",
+      "default": "java\\valid\\basic.tri"
+    }
+  ]
+}
