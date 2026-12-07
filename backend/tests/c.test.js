@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
+const config = require('../config');
 const { run } = require('../runners/c');
 
 const gccAvailable = spawnSync('gcc', ['--version'], {
@@ -49,12 +50,12 @@ test('times out an infinite loop', { skip: gccSkip }, async () => {
 test('caps output floods and adds the truncation marker', { skip: gccSkip }, async () => {
   const result = await run({ code: '#include <stdio.h>\nint main(void) { while (1) printf("x"); }' });
   assert.equal(result.compile.success, true);
-  assert.ok(Buffer.byteLength(result.run.stdout, 'utf8') <= 64 * 1024);
+  assert.ok(Buffer.byteLength(result.run.stdout, 'utf8') <= config.maxOutputBytes);
   assert.ok(result.run.stdout.endsWith('[output truncated]'));
 
   const stderrResult = await run({ code: '#include <stdio.h>\nint main(void) { while (1) fprintf(stderr, "y"); }' });
   assert.equal(stderrResult.compile.success, true);
-  assert.ok(Buffer.byteLength(stderrResult.run.stderr, 'utf8') <= 64 * 1024);
+  assert.ok(Buffer.byteLength(stderrResult.run.stderr, 'utf8') <= config.maxOutputBytes);
   assert.ok(stderrResult.run.stderr.endsWith('[output truncated]'));
 });
 
@@ -78,6 +79,7 @@ test('returns GCC diagnostics and no run result for syntax errors', { skip: gccS
   const result = await run({ code: 'int main(void) { this is not C; }' });
   assert.equal(result.compile.success, false);
   assert.match(result.compile.stderr, /error:/i);
+  assert.doesNotMatch(result.compile.stderr, /c-run-/i);
   assert.equal(result.run, null);
 });
 
