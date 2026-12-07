@@ -1,40 +1,58 @@
 const http = require("node:http");
+const fs = require("node:fs/promises");
+const path = require("node:path");
 const { URL } = require("node:url");
 const { createRunHandler } = require("./routes/run");
 
-const allowedFrontendOrigins = new Set([
-  "http://localhost:3001",
-  "http://127.0.0.1:3001"
+const frontendRoot = path.resolve(__dirname, "..", "frontend");
+const contentTypes = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".txt", "text/plain; charset=utf-8"]
 ]);
+
+async function serveFrontend(request, response, pathname) {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(pathname);
+  } catch {
+    return false;
+  }
+  const relativePath = decodedPath === "/" ? "index.html" : decodedPath.slice(1);
+  const filePath = path.resolve(frontendRoot, relativePath);
+  if (filePath !== frontendRoot && !filePath.startsWith(`${frontendRoot}${path.sep}`)) {
+    return false;
+  }
+
+  try {
+    const body = await fs.readFile(filePath);
+    response.writeHead(200, {
+      "content-type": contentTypes.get(path.extname(filePath)) || "application/octet-stream",
+      "content-length": body.length,
+      "cache-control": "no-cache",
+      "x-content-type-options": "nosniff"
+    });
+    response.end(request.method === "HEAD" ? undefined : body);
+    return true;
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "EISDIR") return false;
+    throw error;
+  }
+}
 
 function createServer() {
   const handleRun = createRunHandler();
   return http.createServer(async (request, response) => {
     const requestUrl = new URL(request.url, "http://localhost");
-    const origin = request.headers.origin;
-    if (allowedFrontendOrigins.has(origin)) {
-      response.setHeader("access-control-allow-origin", origin);
-      response.setHeader("access-control-allow-methods", "POST, OPTIONS");
-      response.setHeader("access-control-allow-headers", "Content-Type");
-      response.setHeader("access-control-max-age", "600");
-      response.setHeader("vary", "Origin");
-    }
-
-    if (request.method === "OPTIONS" && requestUrl.pathname === "/api/run") {
-      if (!allowedFrontendOrigins.has(origin)) {
-        response.writeHead(403, { "content-type": "application/json; charset=utf-8" });
-        response.end(JSON.stringify({ error: "Origin is not allowed." }));
-        return;
-      }
-      response.writeHead(204);
-      response.end();
-      return;
-    }
-
     if (request.method === "POST" && requestUrl.pathname === "/api/run") {
       await handleRun(request, response);
       return;
     }
+
+    if (await serveFrontend(request, response, requestUrl.pathname)) return;
 
     response.writeHead(404, { "content-type": "application/json; charset=utf-8" });
     response.end(JSON.stringify({ error: "Not found." }));
@@ -49,7 +67,7 @@ if (require.main === module) {
     process.exitCode = 1;
   } else {
     createServer().listen(port, host, () => {
-      console.log(`Java runner API listening at http://${host}:${port}`);
+      console.log(`TriCore is ready at http://${host}:${port}`);
     });
   }
 }
