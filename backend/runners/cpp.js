@@ -16,17 +16,22 @@ function response(compile = emptyCompile(), run = null, error = null) {
 
 function cleanCompilerText(text, tempDir) {
   if (!tempDir || !text) return text || '';
+
   const variants = [tempDir, tempDir.replaceAll('\\', '/')];
   let cleaned = text;
+
   for (const value of variants) {
     cleaned = cleaned.replaceAll(value, '<temp>');
   }
+
   return cleaned;
 }
 
 function spawnFailureMessage(code, program) {
   if (code === 'ENOENT') return `${program} is unavailable on PATH.`;
-  if (code === 'EACCES') return `${program} could not be started because permission was denied.`;
+  if (code === 'EACCES') {
+    return `${program} could not be started because permission was denied.`;
+  }
   return `${program} could not be started (${code || 'unknown process error'}).`;
 }
 
@@ -41,6 +46,7 @@ async function run(input = {}) {
 
     const { code } = input;
     const stdin = input.stdin ?? '';
+
     if (typeof code !== 'string') {
       return response(compile, null, 'The C++ source must be a string.');
     }
@@ -55,11 +61,20 @@ async function run(input = {}) {
     }
 
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cpp-run-'));
-    await fs.writeFile(path.join(tempDir, 'main.cpp'), code, { encoding: 'utf8', flag: 'wx' });
+    await fs.writeFile(path.join(tempDir, 'main.cpp'), code, {
+      encoding: 'utf8',
+      flag: 'wx'
+    });
 
     const binaryName = process.platform === 'win32' ? 'main.out.exe' : 'main.out';
     const compiled = await execute('g++', [
-      'main.cpp', '-o', binaryName, '-std=c++17', '-O2', '-Wall', '-Wextra'
+      'main.cpp',
+      '-o',
+      binaryName,
+      '-std=c++17',
+      '-O2',
+      '-Wall',
+      '-Wextra'
     ], {
       cwd: tempDir,
       stdin: '',
@@ -78,10 +93,14 @@ async function run(input = {}) {
       return response(compile, null, spawnFailureMessage(compiled.error.code, 'g++'));
     }
     if (compiled.timedOut) {
-      compile.stderr += `${compile.stderr ? '\n' : ''}Compilation timed out after ${config.compileTimeoutMs / 1000} seconds.`;
+      compile.stderr += `${compile.stderr ? '\n' : ''}Compilation timed out after ${
+        config.compileTimeoutMs / 1000
+      } seconds.`;
       return response(compile, null, null);
     }
-    if (!compile.success) return response(compile, null, null);
+    if (!compile.success) {
+      return response(compile, null, null);
+    }
 
     const programPath = path.join(tempDir, binaryName);
     const execution = await execute(programPath, [], {
@@ -90,11 +109,15 @@ async function run(input = {}) {
       timeoutMs: config.runTimeoutMs,
       maxOutputBytes: config.maxOutputBytes,
       resourceLimits: true,
-      onWarning: (message) => console.warn(`[cpp-runner] ${message}`)
+      onWarning: message => console.warn(`[cpp-runner] ${message}`)
     });
 
     if (execution.error) {
-      return response(compile, null, spawnFailureMessage(execution.error.code, 'compiled C++ program'));
+      return response(
+        compile,
+        null,
+        spawnFailureMessage(execution.error.code, 'compiled C++ program')
+      );
     }
 
     return response(compile, {
@@ -111,9 +134,16 @@ async function run(input = {}) {
   } finally {
     if (tempDir) {
       try {
-        await fs.rm(tempDir, { recursive: true, force: true, maxRetries: 2, retryDelay: 50 });
+        await fs.rm(tempDir, {
+          recursive: true,
+          force: true,
+          maxRetries: 2,
+          retryDelay: 50
+        });
       } catch (error) {
-        console.warn(`[cpp-runner] Temporary directory cleanup failed (${error.code || 'unknown error'}).`);
+        console.warn(
+          `[cpp-runner] Temporary directory cleanup failed (${error.code || 'unknown error'}).`
+        );
       }
     }
   }
