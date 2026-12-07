@@ -116,14 +116,14 @@ test('returns compiler warnings when compilation succeeds', { skip: gccSkip }, a
   assert.equal(result.run.exitCode, 0);
 });
 
-test('limits fork-bomb process creation on Linux with prlimit', {
+test('contains a fork bomb on Linux with prlimit and process-group timeout', {
   skip: forkBombCanBeTested ? false
     : 'requires Linux prlimit and a non-root test user'
 }, async () => {
   const result = await run({
-    code: '#include <unistd.h>\nint main(void) { while (fork() >= 0) {} return 0; }'
+    code: '#include <unistd.h>\nint main(void) { while (1) fork(); }'
   });
   assert.equal(result.error, null);
   assert.equal(result.compile.success, true);
-  assert.equal(result.run.timedOut, false);
+  assert.equal(result.run.timedOut, true);
 });
