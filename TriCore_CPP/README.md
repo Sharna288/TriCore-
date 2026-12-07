@@ -1,54 +1,114 @@
 # TriCore C++ Compiler
 
-This folder is the C++ implementation assigned to you for the shared TriCore compiler. Your group's decision to split implementation work across C++, C, and Java is separate from the compiler's source language: every part that is integrated must accept the same `.tri` language defined by the manual.
+This folder contains the C++ implementation of the shared TriCore compiler.
+The compiler reads a `.tri` source file, recognizes the language's lexical
+elements, parses declarations and statements, checks basic variable usage, and
+interprets supported programs.
 
-## Run in VS Code
+## Implemented features
 
-1. Open this `TriCore_CPP` folder in VS Code.
-2. Open `valid\basic.tri` or another `.tri` file.
-3. Press `Ctrl+Shift+B` to build the compiler.
-4. Choose **Terminal → Run Task → Run active TriCore file**.
-5. Choose **Terminal → Run Task → Check C++ TriCore requirements** to execute the included checks.
+- `int`, `float`, `bool`, `char`, and `string` declarations
+- Integer, float, boolean, character, and string literals
+- Arithmetic: `+`, `-`, `*`, `/`, and `%`
+- Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=`
+- Logical operators: `&&`, `||`, and `!`
+- Assignment statements
+- `print(expression);`
+- `if` / `else`
+- `while`
+- Nested blocks
+- Line comments (`//`) and block comments (`/* ... */`)
+- Division-by-zero and undefined-variable errors
+- Lexical and syntax-error reporting
 
-The folder already contains the Flex/Bison generated C++ files, so you only need a working C++17 `g++` on `PATH` for the first build. If GNU Flex and Bison (or `win_flex` and `win_bison`) are installed, the build script regenerates those files from the `.l` and `.y` sources. After a successful build, the executable is saved at `bin\TriCoreCompiler.exe`.
+The C++ source used by the build is
+[src/TriCoreCompiler.cpp](src/TriCoreCompiler.cpp). Separate Flex/Bison source
+descriptions are provided in [lexer/tricore.l](lexer/tricore.l) and
+[src/tricore_parser.y](src/tricore_parser.y).
 
-## First-time compiler setup on Windows
+## Requirements
 
-If MSYS2 is installed, open the **MSYS2 UCRT64** terminal and enter:
+- Windows
+- A C++ compiler with C++11 support
+- G++ available on `PATH`
 
-```sh
-pacman -Syu
-```
+The build script also checks `C:\msys64\ucrt64\bin\g++.exe`.
 
-If it asks you to close the terminal, close it, reopen **MSYS2 UCRT64**, and then enter:
+## Build
 
-```sh
-pacman -S --needed mingw-w64-ucrt-x86_64-gcc
-```
-
-After installation, reopen this folder in VS Code and press `Ctrl+Shift+B`. The build script checks the usual MSYS2 compiler path automatically, so you do not need to edit Windows `PATH`.
-
-You can also run from a terminal in this folder:
+From the repository root:
 
 ```bat
-.\scripts\run.bat valid\basic.tri
+cd TriCore_CPP
+scripts\build.bat
 ```
 
-## Included compiler phases
+The executable is created at:
 
-The C++ implementation includes lexical analysis, Bison syntax analysis with recovery, AST construction and printing, a scoped symbol table containing name/type/scope/declaration line, semantic checks, and Three-Address Code generation. The interpreter displays a sample program's result; it does not generate machine code. The accepted grammar is limited to the manual's required `int`, `float`, `bool`, declarations, assignments, expressions, `if`/`else`, `while`, `print expression;`, and nested blocks.
+```text
+TriCore_CPP\bin\TriCoreCompiler.exe
+```
 
-## Folder guide
+## Run
 
-- `.vscode\tasks.json`: build, run, and check tasks.
-- `src\TriCoreCompiler.cpp`: C++ compiler implementation.
-- `src\tricore_parser.y`: required Bison grammar.
-- `lexer\tricore.l`: Flex scanner.
-- `valid\` and `invalid\`: demonstration programs.
-- `tests\`: valid/invalid programs, expected outputs, and a check script that saves actual run output.
-- `docs\Compiler Construction Lab Project Manual.pdf`: the instructor's specification.
-- `docs\PROJECT_REPORT.md`: report for this C++ implementation.
-- `docs\SUBMISSION_CHECKLIST.md`: remaining evidence and group deliverables.
+```bat
+scripts\run.bat valid\basic.tri
+scripts\run.bat valid\expressions.tri
+```
 
-Before submission, build and run all checks, retain actual output and screenshots, record each member's real contribution, and make sure everyone can explain the code. Your team must also keep its shared GitHub repository and member commits up to date.
+Or run the executable directly:
 
+```bat
+bin\TriCoreCompiler.exe valid\basic.tri
+```
+
+## Example
+
+```tri
+int count = 3;
+
+while (count > 0) {
+    print(count);
+    count = count - 1;
+}
+
+bool ready = true;
+if (ready) {
+    print("TriCore C++ compiler ready");
+}
+```
+
+## Tests
+
+Run valid and invalid fixture checks:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_tests.ps1
+```
+
+The test script builds the compiler, runs all valid programs, and verifies that
+the lexical/syntax error fixtures fail.
+
+## Folder layout
+
+```text
+TriCore_CPP/
+|-- src/
+|   |-- TriCoreCompiler.cpp
+|   `-- tricore_parser.y
+|-- lexer/
+|   `-- tricore.l
+|-- scripts/
+|   |-- build.bat
+|   `-- run.bat
+|-- valid/
+|   |-- basic.tri
+|   `-- expressions.tri
+|-- invalid/
+|   |-- lexical_error.tri
+|   `-- syntax_error.tri
+|-- tests/
+|   `-- run_tests.ps1
+`-- bin/
+    `-- TriCoreCompiler.exe
+```
