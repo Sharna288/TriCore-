@@ -8,6 +8,7 @@ import java.util.Objects;
 
 final class TriCoreInterpreter {
     static final int MAX_STEPS = 100_000;
+    static final int MAX_CALL_DEPTH = 256;
     static final int MAX_OUTPUT_BYTES = 64 * 1024;
     private static final String TRUNCATION_MARKER = "\n[output truncated]";
 
@@ -37,10 +38,26 @@ final class TriCoreInterpreter {
         }
     }
 
+    private static final class ArrayValue {
+        private final Type elementType;
+        private final Object[] values;
+
+        private ArrayValue(Type elementType, Object[] values) {
+            this.elementType = elementType;
+            this.values = values;
+        }
+    }
+
     private static final class Environment {
         private final Deque<Map<String, Cell>> scopes = new ArrayDeque<>();
+        private final Environment parent;
 
         private Environment() {
+            this(null);
+        }
+
+        private Environment(Environment parent) {
+            this.parent = parent;
             beginScope();
         }
 
@@ -75,16 +92,20 @@ final class TriCoreInterpreter {
                     return cell;
                 }
             }
+            if (parent != null) {
+                return parent.find(name);
+            }
             throw new IllegalStateException("semantic analysis missed variable " + name);
         }
     }
 
     private static final class ReturnSignal extends RuntimeException {
         private static final long serialVersionUID = 1L;
-        private static final ReturnSignal INSTANCE = new ReturnSignal();
+        private final Object value;
 
-        private ReturnSignal() {
+        private ReturnSignal(Object value) {
             super(null, null, false, false);
+            this.value = value;
         }
     }
 
@@ -97,16 +118,33 @@ final class TriCoreInterpreter {
         }
     }
 
-    private final Environment environment = new Environment();
+    private final Environment globalEnvironment = new Environment();
+    private Environment environment = globalEnvironment;
+    private final Map<String, FunctionDeclaration> functions = new HashMap<>();
     private final StringBuilder output = new StringBuilder();
     private int steps;
     private int outputBytes;
+    private int callDepth;
     private boolean outputTruncated;
 
     Result execute(List<Statement> statements) throws RuntimeExceptionWithLocation {
+        for (Statement statement : statements) {
+            if (statement instanceof FunctionDeclaration function) {
+                functions.put(function.name(), function);
+            } else if (statement instanceof VariableDeclaration declaration) {
+                globalEnvironment.define(declaration.name(), declaration.type(),
+                        defaultValue(declaration.type()));
+            }
+        }
         try {
             for (Statement statement : statements) {
-                executeStatement(statement);
+                if (statement instanceof VariableDeclaration declaration) {
+                    if (declaration.initializer() != null) {
+                        environment.assign(declaration.name(), evaluate(declaration.initializer()));
+                    }
+                } else if (!(statement instanceof FunctionDeclaration)) {
+                    executeStatement(statement);
+                }
             }
         } catch (ReturnSignal ignored) {
             // A top-level return terminates this single-file program.
@@ -141,7 +179,7 @@ final class TriCoreInterpreter {
             return;
         }
         if (statement instanceof PrintStatement print) {
-            appendOutput(String.valueOf(evaluate(print.expression())) + "\n", print.location());
+            appendOutput(formatOutput(evaluate(print.expression())) + "\n", print.location());
             return;
         }
         if (statement instanceof IfStatement conditional) {
@@ -178,10 +216,8 @@ final class TriCoreInterpreter {
             return;
         }
         if (statement instanceof ReturnStatement returned) {
-            if (returned.value() != null) {
-                evaluate(returned.value());
-            }
-            throw ReturnSignal.INSTANCE;
+            throw new ReturnSignal(returned.value() == null
+                    ? null : evaluate(returned.value()));
         }
     }
 
@@ -203,7 +239,32 @@ final class TriCoreInterpreter {
             return environment.get(variable.name());
         }
         if (expression instanceof Assignment assignment) {
-            return environment.assign(assignment.name(), evaluate(assignment.value()));
+            if (assignment.target() instanceof Variable variable) {
+                return environment.assign(variable.name(), evaluate(assignment.value()));
+            }
+            ArrayAccess access = (ArrayAccess) assignment.target();
+            ArrayValue array = arrayValue(evaluate(access.array()), access.location());
+            int index = arrayIndex(evaluate(access.index()), array.values.length,
+                    access.location());
+            Object value = evaluate(assignment.value());
+            array.values[index] = coerce(array.elementType, value);
+            return array.values[index];
+        }
+        if (expression instanceof ArrayAccess access) {
+            ArrayValue array = arrayValue(evaluate(access.array()), access.location());
+            int index = arrayIndex(evaluate(access.index()), array.values.length,
+                    access.location());
+            return array.values[index];
+        }
+        if (expression instanceof ArrayLiteral literal) {
+            Object[] values = new Object[literal.elements().size()];
+            for (int index = 0; index < values.length; index++) {
+                values[index] = evaluate(literal.elements().get(index));
+            }
+            return values;
+        }
+        if (expression instanceof Call call) {
+            return callFunction(call);
         }
         if (expression instanceof Unary unary) {
             Object operand = evaluate(unary.operand());
@@ -212,6 +273,61 @@ final class TriCoreInterpreter {
                     : negate(operand, unary.location());
         }
         return evaluateBinary((Binary) expression);
+    }
+
+    private Object callFunction(Call call) throws RuntimeExceptionWithLocation {
+        FunctionDeclaration function = functions.get(call.name());
+        if (function == null) {
+            throw new IllegalStateException("semantic analysis missed function " + call.name());
+        }
+        if (callDepth >= MAX_CALL_DEPTH) {
+            throw runtimeError("function call depth limit exceeded", call.location());
+        }
+
+        Object[] arguments = new Object[call.arguments().size()];
+        for (int index = 0; index < arguments.length; index++) {
+            arguments[index] = evaluate(call.arguments().get(index));
+        }
+
+        Environment callerEnvironment = environment;
+        environment = new Environment(globalEnvironment);
+        callDepth++;
+        try {
+            for (int index = 0; index < arguments.length; index++) {
+                Parameter parameter = function.parameters().get(index);
+                environment.define(parameter.name(), parameter.type(), arguments[index]);
+            }
+            try {
+                executeStatement(function.body());
+            } catch (ReturnSignal returned) {
+                return coerce(function.returnType(), returned.value);
+            }
+            if (function.returnType() != Type.VOID) {
+                throw runtimeError("function '" + function.name()
+                        + "' completed without returning", function.location());
+            }
+            return null;
+        } finally {
+            callDepth--;
+            environment = callerEnvironment;
+        }
+    }
+
+    private ArrayValue arrayValue(Object value, Location location)
+            throws RuntimeExceptionWithLocation {
+        if (value instanceof ArrayValue array) {
+            return array;
+        }
+        throw runtimeError("value is not an array", location);
+    }
+
+    private int arrayIndex(Object value, int length, Location location)
+            throws RuntimeExceptionWithLocation {
+        int index = (Integer) value;
+        if (index < 0 || index >= length) {
+            throw runtimeError("array index " + index + " is out of bounds", location);
+        }
+        return index;
     }
 
     private Object evaluateBinary(Binary binary) throws RuntimeExceptionWithLocation {
@@ -349,13 +465,38 @@ final class TriCoreInterpreter {
             case BOOL -> false;
             case CHAR -> '\0';
             case STRING -> "";
+            case INT_ARRAY, FLOAT_ARRAY, BOOL_ARRAY, CHAR_ARRAY, STRING_ARRAY ->
+                    new ArrayValue(type.elementType(), new Object[0]);
+            case VOID -> null;
         };
     }
 
     private static Object coerce(Type type, Object value) {
-        return type == Type.FLOAT && value instanceof Integer integer
-                ? integer.doubleValue()
-                : value;
+        if (type == Type.FLOAT && value instanceof Integer integer) {
+            return integer.doubleValue();
+        }
+        if (type.isArray() && value instanceof ArrayValue array) {
+            return array;
+        }
+        if (type.isArray() && value instanceof Object[] values) {
+            Object[] converted = values.clone();
+            Type elementType = type.elementType();
+            if (elementType == Type.FLOAT) {
+                for (int index = 0; index < converted.length; index++) {
+                    converted[index] = coerce(Type.FLOAT, converted[index]);
+                }
+            }
+            return new ArrayValue(elementType, converted);
+        }
+        return value;
+    }
+
+    private static String formatOutput(Object value) {
+        if (value instanceof ArrayValue array) {
+            return java.util.Arrays.toString(array.values);
+        }
+        return value instanceof Object[] array
+                ? java.util.Arrays.toString(array) : String.valueOf(value);
     }
 
     private static boolean isTrue(Object value) {

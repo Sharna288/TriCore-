@@ -35,6 +35,8 @@ public final class TriCoreLexer {
         NOT,
         LEFT_PAREN,
         RIGHT_PAREN,
+        LEFT_BRACKET,
+        RIGHT_BRACKET,
         LEFT_BRACE,
         RIGHT_BRACE,
         SEMICOLON,
@@ -79,6 +81,8 @@ public final class TriCoreLexer {
             Map.entry("float", TokenType.KEYWORD),
             Map.entry("bool", TokenType.KEYWORD),
             Map.entry("char", TokenType.KEYWORD),
+            Map.entry("string", TokenType.KEYWORD),
+            Map.entry("void", TokenType.KEYWORD),
             Map.entry("if", TokenType.KEYWORD),
             Map.entry("else", TokenType.KEYWORD),
             Map.entry("while", TokenType.KEYWORD),
@@ -293,6 +297,8 @@ public final class TriCoreLexer {
                 case '%' -> addToken(TokenType.PERCENT);
                 case '(' -> addToken(TokenType.LEFT_PAREN);
                 case ')' -> addToken(TokenType.RIGHT_PAREN);
+                case '[' -> addToken(TokenType.LEFT_BRACKET);
+                case ']' -> addToken(TokenType.RIGHT_BRACKET);
                 case '{' -> addToken(TokenType.LEFT_BRACE);
                 case '}' -> addToken(TokenType.RIGHT_BRACE);
                 case ';' -> addToken(TokenType.SEMICOLON);

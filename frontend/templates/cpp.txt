@@ -1,6 +1,10 @@
 #include <iostream>
 
 int main() {
+C-Language
     std::cout << "Hello, World!" << std::endl;
+
+    std::cout << "Hello, TriCore!" << std::endl;
+ main
     return 0;
 }

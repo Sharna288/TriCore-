@@ -8,15 +8,18 @@ areas so contributions can be developed and verified independently.
 
 ## Current implementation
 
-- **Java TriCore compiler:** lexes and parses the documented subset, builds an
-  AST, checks scopes/types, and interprets valid programs. It reports token
-  positions and supports readable or structured JSON output.
+- **Java TriCore compiler:** lexes, parses, and type-checks functions, arrays,
+  scopes, and expressions. It can interpret checked programs or run a separate
+  constant-folding pass before generating Java source and JVM `.class` files
+  through `javac`; JSON output includes compiler diagnostics and generated
+  artifact paths.
 - **Java launcher:** invokes the installed JDK's `javac` and `java` to compile
   and execute Java examples. It does not compile TriCore programs.
 - **Java run API:** a local Node.js endpoint compiles and runs `public class
   Main` Java submissions, with stdin, compile diagnostics, runtime status,
-  timeouts, output caps, and focused runner tests. It currently supports only
-  the Java API route; C and C++ runner integration is not included.
+  timeouts, output caps, temporary-directory cleanup, and fixture-backed
+  runner tests. It currently supports only the Java API route; C and C++
+  runner integration is not included.
 - **C lexer:** Flex/GCC scripts build and run a basic lexer on `.tri` samples.
 - **C++ module:** reserved for the team contribution; implementation/build
   instructions are not yet present.
@@ -35,6 +38,7 @@ java\scripts\run-tricore-lexer.bat --json java\valid\basic.tri
 java\scripts\test-tricore-lexer.bat
 java\scripts\build-tricore-compiler.bat
 java\scripts\run-tricore-compiler.bat java\valid\basic.tri
+java\scripts\run-tricore-compiler.bat --compile java\build\generated java\valid\basic.tri
 java\scripts\test-tricore-compiler.bat
 ```
 
@@ -44,13 +48,11 @@ from version control.
 
 ## Integration gaps and next steps
 
-1. Agree on and implement the shared JSON contract in C and C++ as well as
-   Java; currently only Java lexer JSON output follows it.
-2. Expand the Java compiler beyond the current single-file subset if the
-   language requirements call for functions, arrays, or code generation.
-3. Wire the UI editor and Run action to the Java API and show diagnostics,
+1. Align the separate C and C++ result formats with the Java lexer/compiler
+   JSON result shape.
+2. Wire the UI editor and Run action to the Java API and show diagnostics,
    output, and duration.
-4. Add cross-language test fixtures to verify the same input produces
+3. Add cross-language test fixtures to verify the same input produces
    compatible tokens and diagnostics.
 
 The Java API is intended for local development only and is not a full sandbox
