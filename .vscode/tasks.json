@@ -50,6 +50,39 @@
       "args": ["/d", "/c", "java\\scripts\\test-tricore-lexer.bat"],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": []
+    },
+    {
+      "label": "Java: Build TriCore compiler",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\build-tricore-compiler.bat"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Java: Run TriCore compiler",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\run-tricore-compiler.bat", "${input:triFile}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Java: Run TriCore compiler (JSON)",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\run-tricore-compiler.bat", "--json", "${input:triFile}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Java: Test TriCore compiler",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "java\\scripts\\test-tricore-compiler.bat"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
     }
   ],
   "inputs": [

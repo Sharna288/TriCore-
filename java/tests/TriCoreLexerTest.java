@@ -7,6 +7,7 @@ public final class TriCoreLexerTest {
         scansKeywordsIdentifiersAndOperators();
         scansFullOperatorSetAndIdentifierBoundaries();
         scansExtendedLiteralsAndSkipsComments();
+        scansCharacterLiterals();
         tracksSourcePositionAfterNewline();
         rejectsUnsupportedCharacters();
         rejectsMalformedFloatLiteral();
@@ -110,6 +111,14 @@ public final class TriCoreLexerTest {
         assert print.type() == TriCoreLexer.TokenType.KEYWORD;
         assert print.line() == 2;
         assert print.column() == 2;
+    }
+
+    private static void scansCharacterLiterals() throws Exception {
+        List<TriCoreLexer.Token> tokens = TriCoreLexer.tokenize("char letter = 'A'; char newline = '\\n';");
+        assert tokens.stream().filter(token ->
+                token.type() == TriCoreLexer.TokenType.CHARACTER_LITERAL).count() == 2;
+        assert tokens.get(3).lexeme().equals("'A'");
+        assert tokens.get(8).lexeme().equals("'\\n'");
     }
 
     private static void rejectsUnsupportedCharacters() throws Exception {

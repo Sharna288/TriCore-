@@ -1,0 +1,115 @@
+const config = require("../config");
+const runners = require("../runners");
+
+function responseShape(language, error) {
+  return {
+    language,
+    compile: {
+      success: false,
+      stdout: "",
+      stderr: "",
+      exitCode: null
+    },
+    run: null,
+    error
+  };
+}
+
+function sendJson(response, statusCode, body) {
+  response.writeHead(statusCode, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store"
+  });
+  response.end(JSON.stringify(body));
+}
+
+async function readJsonBody(request) {
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes > config.maxRequestBytes) {
+      const error = new Error("Request body exceeds the 100 KB limit.");
+      error.statusCode = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    const error = new Error("Request body must be valid JSON.");
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+function createRunHandler() {
+  let activeRuns = 0;
+
+  return async function handleRun(request, response) {
+    let body;
+    try {
+      const contentType = request.headers["content-type"] || "";
+      if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+        sendJson(response, 400, responseShape("java", "Content-Type must be application/json."));
+        return;
+      }
+      body = await readJsonBody(request);
+    } catch (error) {
+      sendJson(response, error.statusCode || 400, responseShape("java", error.message));
+      return;
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      sendJson(response, 400, responseShape("java", "Request body must be a JSON object."));
+      return;
+    }
+
+    if (typeof body.language !== "string") {
+      sendJson(response, 400, responseShape("java", "language must be a string."));
+      return;
+    }
+
+    const language = body.language;
+    if (language !== "java") {
+      sendJson(response, 400, responseShape(language, "Unsupported language."));
+      return;
+    }
+    if (typeof body.code !== "string") {
+      sendJson(response, 400, responseShape(language, "code must be a string."));
+      return;
+    }
+    const stdin = body.stdin === undefined ? "" : body.stdin;
+    if (typeof stdin !== "string") {
+      sendJson(response, 400, responseShape(language, "stdin must be a string."));
+      return;
+    }
+    if (Buffer.byteLength(body.code, "utf8") > config.maxCodeBytes) {
+      sendJson(response, 400, responseShape(language, "Source code exceeds the 64 KB limit."));
+      return;
+    }
+    if (Buffer.byteLength(stdin, "utf8") > config.maxStdinBytes) {
+      sendJson(response, 400, responseShape(language, "Standard input exceeds the 16 KB limit."));
+      return;
+    }
+    if (activeRuns >= config.maxConcurrentRuns) {
+      sendJson(response, 429, responseShape(language, "Too many active runs; try again shortly."));
+      return;
+    }
+
+    activeRuns += 1;
+    try {
+      const result = await runners.java.run({ code: body.code, stdin });
+      sendJson(response, result.error ? 500 : 200, result);
+    } catch (error) {
+      console.error("Run API request failed:", error);
+      sendJson(response, 500, responseShape(language, "Internal runner error."));
+    } finally {
+      activeRuns -= 1;
+    }
+  };
+}
+
+module.exports = { createRunHandler };

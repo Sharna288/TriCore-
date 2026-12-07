@@ -16,6 +16,7 @@ public final class TriCoreLexer {
         INTEGER_LITERAL,
         FLOAT_LITERAL,
         BOOLEAN_LITERAL,
+        CHARACTER_LITERAL,
         STRING_LITERAL,
         ASSIGN,
         PLUS,
@@ -253,6 +254,10 @@ public final class TriCoreLexer {
                 scanString();
                 return;
             }
+            if (character == '\'') {
+                scanCharacter();
+                return;
+            }
 
             switch (character) {
                 case '=' -> addToken(match('=') ? TokenType.EQUAL : TokenType.ASSIGN);
@@ -353,6 +358,30 @@ public final class TriCoreLexer {
             throw new LexicalException("unterminated string literal", tokenLine, tokenColumn);
         }
 
+        private void scanCharacter() throws LexicalException {
+            if (isAtEnd() || peek() == '\r' || peek() == '\n' || peek() == '\'') {
+                throw new LexicalException(
+                        "character literal must contain exactly one character",
+                        tokenLine, tokenColumn);
+            }
+
+            if (peek() == '\\') {
+                advance();
+                if (isAtEnd() || !isValidEscape(peek()) && peek() != '\'') {
+                    throw new LexicalException("invalid character escape", line, column);
+                }
+            }
+            advance();
+
+            if (isAtEnd() || peek() != '\'') {
+                throw new LexicalException(
+                        "character literal must contain exactly one character",
+                        tokenLine, tokenColumn);
+            }
+            advance();
+            addToken(TokenType.CHARACTER_LITERAL);
+        }
+
         private void skipLineComment() {
             while (!isAtEnd() && peek() != '\r' && peek() != '\n') {
                 advance();
@@ -428,7 +457,7 @@ public final class TriCoreLexer {
         }
 
         private static boolean isValidEscape(char character) {
-            return character == '"' || character == '\\' || character == 'b'
+            return character == '"' || character == '\'' || character == '\\' || character == 'b'
                     || character == 'f' || character == 'n' || character == 'r'
                     || character == 't' || character == '0';
         }

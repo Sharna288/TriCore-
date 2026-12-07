@@ -11,12 +11,13 @@ TriCore/
 |-- c/               Flex-based TriCore lexer, scripts, and samples
 |-- cpp/             C++ team workspace (contribution pending)
 |-- java/
-|   |-- src/         Java TriCore lexer and JDK-backed Java launcher
+|   |-- src/         Java TriCore compiler/lexer and JDK-backed Java launcher
 |   |-- scripts/     Build, run, and test scripts
 |   |-- valid/       .tri and .java examples
 |   |-- invalid/     Expected-error .tri and .java examples
-|   `-- tests/       Focused lexer tests
+|   `-- tests/       Focused lexer and compiler tests
 |-- ui/              Static HTML/CSS preview (not wired to a compiler)
+|-- backend/         Java compile-and-run API (Node.js built-ins only)
 |-- LANGUAGE_SPEC.md Current TriCore lexer subset and planned boundaries
 |-- PROJECT_REPORT.md Project status and end-to-end paths
 `-- TEAM_DIVISION.md Module responsibilities
@@ -25,7 +26,9 @@ TriCore/
 ## Requirements
 
 - C: GCC and Flex available on `PATH`.
-- Java: JDK 21, with `javac`, `java`, and `jar` available on `PATH`, or
+- Java API: Node.js 20+ and JDK 21, with `javac` and `java` available on `PATH`, or
+  `JAVA_HOME` set.
+- Java launcher: JDK 21, with `javac`, `java`, and `jar` available on `PATH`, or
   `JAVA_HOME` set.
 - C++: compiler and build instructions will be added with the C++ module.
 
@@ -49,12 +52,37 @@ c\scripts\run.bat c\source\test1.tri
 ```bat
 java\scripts\build.bat
 java\scripts\run.bat java\valid\basic_java.java
+java\scripts\build-tricore-compiler.bat
+java\scripts\run-tricore-compiler.bat java\valid\basic.tri
+java\scripts\test-tricore-compiler.bat
 ```
 
-The TriCore lexer scans `.tri` files; the separate Java launcher delegates
-`.java` compilation and execution to the installed JDK. The browser UI is not
-connected to either script yet. See [java/README.md](java/README.md) for
-structure, JDK setup, JSON output, VS Code tasks, and examples.
+The TriCore compiler parses, type-checks, and interprets its supported `.tri`
+subset. The separate Java launcher delegates `.java` compilation and
+execution to the installed JDK. The browser UI is not connected to either
+tool yet. See [java/README.md](java/README.md) for structure, JDK setup,
+language limits, JSON output, VS Code tasks, and examples.
+
+## Run Java code through the API
+
+The Node.js API accepts Java source with a `public class Main`, compiles it
+with `javac`, and runs it with `java`. Start the API from the repository root:
+
+```powershell
+node backend/server.js
+```
+
+It listens on `127.0.0.1:3000` by default. Send `POST /api/run` with JSON
+containing `language`, `code`, and optional `stdin`. Run the Java runner tests
+with:
+
+```powershell
+node --test backend/tests/java.test.js
+```
+
+This runner is not a security sandbox: Java code executes as the server user
+and can access that user's files and processes. Keep the API bound to localhost
+and do not expose it publicly or run it on a machine with important data.
 
 ## UI
 

@@ -1,0 +1,10 @@
+module.exports = Object.freeze({
+  maxCodeBytes: 64 * 1024,
+  maxStdinBytes: 16 * 1024,
+  maxRequestBytes: 100 * 1024,
+  compileTimeoutMs: 10_000,
+  runTimeoutMs: 5_000,
+  maxOutputBytes: 64 * 1024,
+  maxMemoryMb: 256,
+  maxConcurrentRuns: 3
+});
