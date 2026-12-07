@@ -10,6 +10,10 @@ const gccAvailable = spawnSync('gcc', ['--version'], {
   windowsHide: true
 }).status === 0;
 const gccSkip = gccAvailable ? false : 'gcc is required for C runner tests';
+const newline = process.platform === 'win32' ? '\r\n' : '\n';
+const prlimitAvailable = process.platform === 'linux'
+  && spawnSync('prlimit', ['--version'], { encoding: 'utf8' }).status === 0;
+const forkBombCanBeTested = prlimitAvailable && process.geteuid?.() !== 0;
 
 test('compiles C11 and feeds stdin to scanf and fgets', { skip: gccSkip }, async () => {
   const scanResult = await run({
@@ -18,14 +22,14 @@ test('compiles C11 and feeds stdin to scanf and fgets', { skip: gccSkip }, async
   });
   assert.equal(scanResult.error, null);
   assert.equal(scanResult.compile.success, true);
-  assert.equal(scanResult.run.stdout, '42\n');
+  assert.equal(scanResult.run.stdout, `42${newline}`);
 
   const lineResult = await run({
     code: '#include <stdio.h>\nint main(void) { char line[32]; if (!fgets(line, sizeof line, stdin)) return 2; fputs(line, stdout); return 0; }',
     stdin: 'hello from stdin\n'
   });
   assert.equal(lineResult.error, null);
-  assert.equal(lineResult.run.stdout, 'hello from stdin\n');
+  assert.equal(lineResult.run.stdout, `hello from stdin${newline}`);
 });
 
 test('closes empty stdin so reads receive EOF', { skip: gccSkip }, async () => {
@@ -47,6 +51,11 @@ test('caps output floods and adds the truncation marker', { skip: gccSkip }, asy
   assert.equal(result.compile.success, true);
   assert.ok(Buffer.byteLength(result.run.stdout, 'utf8') <= 64 * 1024);
   assert.ok(result.run.stdout.endsWith('[output truncated]'));
+
+  const stderrResult = await run({ code: '#include <stdio.h>\nint main(void) { while (1) fprintf(stderr, "y"); }' });
+  assert.equal(stderrResult.compile.success, true);
+  assert.ok(Buffer.byteLength(stderrResult.run.stderr, 'utf8') <= 64 * 1024);
+  assert.ok(stderrResult.run.stderr.endsWith('[output truncated]'));
 });
 
 test('reports a segmentation fault signal on POSIX', {
@@ -103,4 +112,16 @@ test('returns compiler warnings when compilation succeeds', { skip: gccSkip }, a
   assert.equal(result.compile.success, true);
   assert.match(result.compile.stderr, /warning:/i);
   assert.equal(result.run.exitCode, 0);
+});
+
+test('limits fork-bomb process creation on Linux with prlimit', {
+  skip: forkBombCanBeTested ? false
+    : 'requires Linux prlimit and a non-root test user'
+}, async () => {
+  const result = await run({
+    code: '#include <unistd.h>\nint main(void) { while (fork() >= 0) {} return 0; }'
+  });
+  assert.equal(result.error, null);
+  assert.equal(result.compile.success, true);
+  assert.equal(result.run.timedOut, false);
 });

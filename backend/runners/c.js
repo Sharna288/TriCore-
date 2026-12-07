@@ -97,7 +97,9 @@ async function run(input = {}) {
       cwd: temporaryDirectory,
       input: stdin,
       timeoutMs: runTimeoutMs,
-      maxOutputBytes
+      maxOutputBytes,
+      resourceLimits: true,
+      onWarning: (message) => console.warn(`[c-runner] ${message}`)
     });
 
     if (execution.error) {

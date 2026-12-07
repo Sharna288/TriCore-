@@ -1,6 +1,9 @@
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const path = require("node:path");
 const { StringDecoder } = require("node:string_decoder");
+
+let resourceLimitWarningLogged = false;
 
 function minimalEnvironment() {
   const environment = {
@@ -45,6 +48,27 @@ function killProcessTree(child) {
   process.kill(-child.pid, "SIGKILL");
 }
 
+function findExecutable(name, searchPath) {
+  for (const directory of searchPath.split(path.delimiter)) {
+    if (!directory) continue;
+    const candidate = path.join(directory, name);
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
+    } catch {
+      // Try the next PATH entry.
+    }
+  }
+  return null;
+}
+
+function warnResourceLimits(onWarning, message) {
+  if (resourceLimitWarningLogged) return;
+  resourceLimitWarningLogged = true;
+  if (typeof onWarning === "function") onWarning(message);
+  else console.warn(`[execute] ${message}`);
+}
+
 function outputText(output, maxBytes) {
   const content = Buffer.concat(output.chunks, output.byteLength);
   if (!output.truncated) {
@@ -60,17 +84,43 @@ function outputText(output, maxBytes) {
 function execute(command, args, options) {
   const {
     cwd,
-    input = "",
     timeoutMs,
     maxOutputBytes,
-    env = minimalEnvironment()
+    env = minimalEnvironment(),
+    resourceLimits = false,
+    onWarning
   } = options;
+  const input = options.input ?? options.stdin ?? "";
+
+  let processCommand = command;
+  let processArgs = args;
+  if (resourceLimits) {
+    if (process.platform === "linux") {
+      const prlimit = findExecutable("prlimit", env.PATH || "");
+      if (prlimit) {
+        processCommand = prlimit;
+        processArgs = [
+          "--cpu=5",
+          "--as=268435456",
+          "--nproc=64",
+          "--fsize=10485760",
+          "--core=0",
+          command,
+          ...args
+        ];
+      } else {
+        warnResourceLimits(onWarning, "prlimit is unavailable; Linux resource limits are not applied.");
+      }
+    } else {
+      warnResourceLimits(onWarning, `prlimit resource limits are unavailable on ${process.platform}; skipping them in development.`);
+    }
+  }
 
   return new Promise((resolve, reject) => {
     const startedAt = process.hrtime.bigint();
     let child;
     try {
-      child = spawn(command, args, {
+      child = spawn(processCommand, processArgs, {
         cwd,
         env,
         detached: process.platform !== "win32",

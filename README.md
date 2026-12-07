@@ -17,7 +17,7 @@ TriCore/
 |   |-- invalid/     Expected-error .tri and .java examples
 |   `-- tests/       Focused lexer and compiler tests
 |-- ui/              Static HTML/CSS preview (not wired to a compiler)
-|-- backend/         Java compile-and-run API (Node.js built-ins only)
+|-- backend/         C/C++/Java compile-and-run API (Node.js built-ins only)
 |-- LANGUAGE_SPEC.md Current TriCore lexer subset and planned boundaries
 |-- PROJECT_REPORT.md Project status and end-to-end paths
 `-- TEAM_DIVISION.md Module responsibilities
@@ -26,7 +26,9 @@ TriCore/
 ## Requirements
 
 - C: GCC and Flex available on `PATH`.
-- Java API: Node.js 20+ and JDK 21, with `javac` and `java` available on `PATH`, or
+- Backend API: Node.js 20+; GCC, G++, and JDK 21 toolchains available on `PATH`, or
+  `JAVA_HOME` set for Java.
+- Java API: JDK 21, with `javac` and `java` available on `PATH`, or
   `JAVA_HOME` set.
 - Java launcher: JDK 21, with `javac`, `java`, and `jar` available on `PATH`, or
   `JAVA_HOME` set.
@@ -63,26 +65,36 @@ execution to the installed JDK. The browser UI is not connected to either
 tool yet. See [java/README.md](java/README.md) for structure, JDK setup,
 language limits, JSON output, VS Code tasks, and examples.
 
-## Run Java code through the API
+## Run code through the API
 
-The Node.js API accepts Java source with a `public class Main`, compiles it
-with `javac`, and runs it with `java`. Start the API from the repository root:
+The Node.js API accepts C, C++, or Java source with a `language`, `code`, and
+optional `stdin` field. C is compiled with GCC in C11 mode, C++ with G++ in
+C++17 mode, and Java with `javac`. Start the API from the repository root:
 
 ```powershell
 node backend/server.js
 ```
 
-It listens on `127.0.0.1:3000` by default. Send `POST /api/run` with JSON
-containing `language`, `code`, and optional `stdin`. Run the Java runner tests
-with:
+It listens on `127.0.0.1:3000` by default. Send `POST /api/run` with JSON such
+as `{"language":"c","code":"#include <stdio.h>\\nint main(void){puts(\"Hello\");}"}`.
+Run the C runner tests with:
+
+```powershell
+node --test backend/tests/c.test.js
+```
+
+Run the Java runner tests with:
 
 ```powershell
 node --test backend/tests/java.test.js
 ```
 
-This runner is not a security sandbox: Java code executes as the server user
-and can access that user's files and processes. Keep the API bound to localhost
-and do not expose it publicly or run it on a machine with important data.
+The runner uses timeouts, output caps, temporary directories, and a minimal
+process environment. On Linux, C and C++ programs are also started through
+`prlimit` with CPU, memory, process-count, file-size, and core-dump limits.
+Those protections are lightweight and are not a full security sandbox.
+**Don't host it publicly on a machine that holds anything important.** Run the
+server as a non-root user and use a disposable VM for any hosting.
 
 ## UI
 
