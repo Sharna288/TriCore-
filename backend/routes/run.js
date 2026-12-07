@@ -47,6 +47,27 @@ async function readJsonBody(request) {
 
 function createRunHandler() {
   let activeRuns = 0;
+  const rateLimits = new Map();
+
+  function allowRun(ipAddress) {
+    const now = Date.now();
+    let bucket = rateLimits.get(ipAddress);
+    if (!bucket || now - bucket.windowStartedAt >= config.rateLimitWindowMs) {
+      if (!bucket && rateLimits.size >= config.maxRateLimitBuckets) {
+        for (const [ip, candidate] of rateLimits) {
+          if (now - candidate.windowStartedAt >= config.rateLimitWindowMs) {
+            rateLimits.delete(ip);
+          }
+        }
+        if (rateLimits.size >= config.maxRateLimitBuckets) return false;
+      }
+      rateLimits.set(ipAddress, { windowStartedAt: now, count: 1 });
+      return true;
+    }
+    if (bucket.count >= config.maxRunsPerMinute) return false;
+    bucket.count += 1;
+    return true;
+  }
 
   return async function handleRun(request, response) {
     let body;
@@ -88,11 +109,17 @@ function createRunHandler() {
       return;
     }
     if (Buffer.byteLength(body.code, "utf8") > config.maxCodeBytes) {
-      sendJson(response, 400, responseShape(language, "Source code exceeds the 64 KB limit."));
+      const limitKb = config.maxCodeBytes / 1024;
+      sendJson(response, 400, responseShape(language, `Source code exceeds the ${limitKb} KB limit.`));
       return;
     }
     if (Buffer.byteLength(stdin, "utf8") > config.maxStdinBytes) {
-      sendJson(response, 400, responseShape(language, "Standard input exceeds the 16 KB limit."));
+      const limitKb = config.maxStdinBytes / 1024;
+      sendJson(response, 400, responseShape(language, `Standard input exceeds the ${limitKb} KB limit.`));
+      return;
+    }
+    if (!allowRun(request.socket.remoteAddress || "unknown")) {
+      sendJson(response, 429, responseShape(language, "Run limit reached; try again in a minute."));
       return;
     }
     if (activeRuns >= config.maxConcurrentRuns) {

@@ -90,9 +90,10 @@ node --test backend/tests/java.test.js
 ```
 
 The runner uses timeouts, output caps, temporary directories, and a minimal
-process environment. On Linux, C and C++ programs are also started through
-`prlimit` with CPU, memory, process-count, file-size, and core-dump limits.
-Those protections are lightweight and are not a full security sandbox.
+process environment. The API limits each IP to 10 runs per minute and allows
+at most three concurrent runs. On Linux, C and C++ programs are also started
+through `prlimit` with CPU, memory, process-count, file-size, and core-dump
+limits. Those protections are lightweight and are not a full security sandbox.
 **Don't host it publicly on a machine that holds anything important.** Run the
 server as a non-root user and use a disposable VM for any hosting.
 

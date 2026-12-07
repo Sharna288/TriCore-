@@ -6,5 +6,12 @@ module.exports = Object.freeze({
   runTimeoutMs: 5_000,
   maxOutputBytes: 64 * 1024,
   maxMemoryMb: 256,
-  maxConcurrentRuns: 3
+  maxProcesses: 64,
+  maxFileSizeBytes: 10 * 1024 * 1024,
+  maxCpuSeconds: 5,
+  maxCoreDumpBytes: 0,
+  maxConcurrentRuns: 3,
+  maxRunsPerMinute: 10,
+  rateLimitWindowMs: 60_000,
+  maxRateLimitBuckets: 1_000
 });

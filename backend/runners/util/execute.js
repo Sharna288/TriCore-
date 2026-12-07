@@ -2,6 +2,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { StringDecoder } = require("node:string_decoder");
+const config = require("../../config");
 
 let resourceLimitWarningLogged = false;
 
@@ -100,11 +101,11 @@ function execute(command, args, options) {
       if (prlimit) {
         processCommand = prlimit;
         processArgs = [
-          "--cpu=5",
-          "--as=268435456",
-          "--nproc=64",
-          "--fsize=10485760",
-          "--core=0",
+          `--cpu=${config.maxCpuSeconds}`,
+          `--as=${config.maxMemoryMb * 1024 * 1024}`,
+          `--nproc=${config.maxProcesses}`,
+          `--fsize=${config.maxFileSizeBytes}`,
+          `--core=${config.maxCoreDumpBytes}`,
           command,
           ...args
         ];
