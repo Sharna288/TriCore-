@@ -3,13 +3,7 @@
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
-const {
-  COMPILE_TIMEOUT_MS,
-  MAX_CODE_BYTES,
-  MAX_OUTPUT_BYTES,
-  MAX_STDIN_BYTES,
-  RUN_TIMEOUT_MS
-} = require('../config');
+const config = require('../config');
 const { execute } = require('./util/execute');
 
 function emptyCompile() {
@@ -50,13 +44,13 @@ async function run(input = {}) {
     if (typeof code !== 'string') {
       return response(compile, null, 'The C++ source must be a string.');
     }
-    if (Buffer.byteLength(code, 'utf8') > MAX_CODE_BYTES) {
+    if (Buffer.byteLength(code, 'utf8') > config.maxCodeBytes) {
       return response(compile, null, 'C++ source exceeds the 64 KB limit.');
     }
     if (typeof stdin !== 'string') {
       return response(compile, null, 'stdin must be a string.');
     }
-    if (Buffer.byteLength(stdin, 'utf8') > MAX_STDIN_BYTES) {
+    if (Buffer.byteLength(stdin, 'utf8') > config.maxStdinBytes) {
       return response(compile, null, 'stdin exceeds the 16 KB limit.');
     }
 
@@ -69,22 +63,22 @@ async function run(input = {}) {
     ], {
       cwd: tempDir,
       stdin: '',
-      timeoutMs: COMPILE_TIMEOUT_MS,
-      maxOutputBytes: MAX_OUTPUT_BYTES
+      timeoutMs: config.compileTimeoutMs,
+      maxOutputBytes: config.maxOutputBytes
     });
 
     compile = {
-      success: !compiled.spawnError && !compiled.timedOut && compiled.exitCode === 0,
+      success: !compiled.error && !compiled.timedOut && compiled.exitCode === 0,
       stdout: cleanCompilerText(compiled.stdout, tempDir),
       stderr: cleanCompilerText(compiled.stderr, tempDir),
       exitCode: compiled.exitCode
     };
 
-    if (compiled.spawnError) {
-      return response(compile, null, spawnFailureMessage(compiled.spawnError.code, 'g++'));
+    if (compiled.error) {
+      return response(compile, null, spawnFailureMessage(compiled.error.code, 'g++'));
     }
     if (compiled.timedOut) {
-      compile.stderr += `${compile.stderr ? '\n' : ''}Compilation timed out after ${COMPILE_TIMEOUT_MS / 1000} seconds.`;
+      compile.stderr += `${compile.stderr ? '\n' : ''}Compilation timed out after ${config.compileTimeoutMs / 1000} seconds.`;
       return response(compile, null, null);
     }
     if (!compile.success) return response(compile, null, null);
@@ -93,14 +87,14 @@ async function run(input = {}) {
     const execution = await execute(programPath, [], {
       cwd: tempDir,
       stdin,
-      timeoutMs: RUN_TIMEOUT_MS,
-      maxOutputBytes: MAX_OUTPUT_BYTES,
+      timeoutMs: config.runTimeoutMs,
+      maxOutputBytes: config.maxOutputBytes,
       resourceLimits: true,
       onWarning: (message) => console.warn(`[cpp-runner] ${message}`)
     });
 
-    if (execution.spawnError) {
-      return response(compile, null, spawnFailureMessage(execution.spawnError.code, 'compiled C++ program'));
+    if (execution.error) {
+      return response(compile, null, spawnFailureMessage(execution.error.code, 'compiled C++ program'));
     }
 
     return response(compile, {
