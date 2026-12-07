@@ -4,11 +4,11 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  COMPILE_TIMEOUT_MS,
-  MAX_CODE_BYTES,
-  MAX_OUTPUT_BYTES,
-  MAX_STDIN_BYTES,
-  RUN_TIMEOUT_MS
+  compileTimeoutMs: COMPILE_TIMEOUT_MS,
+  maxCodeBytes: MAX_CODE_BYTES,
+  maxOutputBytes: MAX_OUTPUT_BYTES,
+  maxStdinBytes: MAX_STDIN_BYTES,
+  runTimeoutMs: RUN_TIMEOUT_MS
 } = require('../config');
 const { execute } = require('./util/execute');
 
