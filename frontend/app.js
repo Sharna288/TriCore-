@@ -1,7 +1,7 @@
 'use strict';
 
-// Switch this single value to '/api/run' when using the real backend.
-const API_URL = 'http://localhost:3001/api/run';
+// Use port 3001 for the mock or port 3000 for the real compiler API.
+const API_URL = 'http://localhost:3000/api/run';
 
 const LANGUAGE_NAMES = Object.freeze({ c: 'C', cpp: 'C++', java: 'Java' });
 const FALLBACK_TEMPLATES = Object.freeze({
