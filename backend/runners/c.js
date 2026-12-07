@@ -62,9 +62,9 @@ async function run(input = {}) {
       flag: 'wx'
     });
 
-    const executableName = process.platform === 'win32' ? 'main.exe' : 'main.out';
+    const executableName = process.platform === 'win32' ? 'main.out.exe' : 'main.out';
     const compilation = await execute('gcc', [
-      'main.c', '-o', executableName, '-std=c17', '-O2', '-Wall', '-Wextra'
+      'main.c', '-o', executableName, '-std=c11', '-O2', '-Wall', '-Wextra', '-lm'
     ], {
       cwd: temporaryDirectory,
       input: '',
