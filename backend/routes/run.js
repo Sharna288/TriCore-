@@ -53,12 +53,12 @@ function createRunHandler() {
     try {
       const contentType = request.headers["content-type"] || "";
       if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
-        sendJson(response, 400, responseShape("java", "Content-Type must be application/json."));
+        sendJson(response, 400, responseShape("c", "Content-Type must be application/json."));
         return;
       }
       body = await readJsonBody(request);
     } catch (error) {
-      sendJson(response, error.statusCode || 400, responseShape("java", error.message));
+      sendJson(response, error.statusCode || 400, responseShape("c", error.message));
       return;
     }
 
@@ -73,10 +73,11 @@ function createRunHandler() {
     }
 
     const language = body.language;
-    if (language !== "java") {
+    if (!Object.hasOwn(runners, language)) {
       sendJson(response, 400, responseShape(language, "Unsupported language."));
       return;
     }
+    const runner = runners[language];
     if (typeof body.code !== "string") {
       sendJson(response, 400, responseShape(language, "code must be a string."));
       return;
@@ -101,7 +102,7 @@ function createRunHandler() {
 
     activeRuns += 1;
     try {
-      const result = await runners.java.run({ code: body.code, stdin });
+      const result = await runner.run({ code: body.code, stdin });
       sendJson(response, result.error ? 500 : 200, result);
     } catch (error) {
       console.error("Run API request failed:", error);
