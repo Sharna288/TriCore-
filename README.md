@@ -59,11 +59,13 @@ java\scripts\run-tricore-compiler.bat java\valid\basic.tri
 java\scripts\test-tricore-compiler.bat
 ```
 
-The TriCore compiler parses, type-checks, and interprets its supported `.tri`
-subset. The separate Java launcher delegates `.java` compilation and
-execution to the installed JDK. The browser UI is not connected to either
-tool yet. See [java/README.md](java/README.md) for structure, JDK setup,
-language limits, JSON output, VS Code tasks, and examples.
+The TriCore compiler parses and type-checks its supported `.tri` subset, then
+interprets it by default. Its optional `--compile` mode generates JVM
+bytecode through the installed JDK compiler. The separate Java launcher
+delegates `.java` compilation and execution to the JDK. The browser UI is not
+connected to either tool yet. See [java/README.md](java/README.md) for
+structure, JDK setup, language limits, JSON output, VS Code tasks, and
+examples.
 
 ## Run code through the API
 

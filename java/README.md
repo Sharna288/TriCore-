@@ -3,9 +3,10 @@
 The Java folder contains three independent tools:
 
 1. `TriCoreLexer` scans TriCore `.tri` source and emits tokens.
-2. `TriCoreCompiler` parses and type-checks the documented TriCore subset, then
-   interprets it. The compiler stages are implemented in Java; this is not a
-   JVM bytecode generator.
+2. `TriCoreCompiler` parses and type-checks TriCore programs, then either
+   interprets them or generates JVM `.class` files through the JDK compiler.
+   The code generator emits Java source and delegates bytecode generation to
+   `javac`; it is not a direct JVM bytecode emitter.
 3. `JavaCompiler` delegates `.java` compilation and execution to the installed
    JDK. It is separate from the TriCore compiler.
 
@@ -30,7 +31,9 @@ java/
 - `src/TriCoreSemanticAnalyzer.java` checks declarations, scopes, expression
   types, assignments, and boolean conditions before execution.
 - `src/TriCoreInterpreter.java` evaluates checked programs and bounds execution
-  to 100,000 steps and 64 KB of output.
+  to 100,000 steps, 256 nested function calls, and 64 KB of output.
+- `src/TriCoreCodeGenerator.java` translates checked ASTs to Java source for
+  the JDK compiler.
 - `src/TriCoreCompiler.java` connects the compiler stages and provides the
   compiler command line and JSON result.
 - `src/JavaCompiler.java` locates `javac`/`java`, stages one Java source file,
@@ -104,21 +107,43 @@ are input errors.
 java\scripts\build-tricore-compiler.bat
 java\scripts\run-tricore-compiler.bat java\valid\basic.tri
 java\scripts\run-tricore-compiler.bat --json java\valid\basic.tri
+java\scripts\run-tricore-compiler.bat --compile java\build\generated java\valid\basic.tri
+java -cp java\build\generated TriCoreGenerated
 java\scripts\test-tricore-compiler.bat
 ```
 
-The compiler supports `int`, `float`, `bool`, and `char` variables; integer,
-decimal, boolean, character, and string literals; assignments; arithmetic,
-comparison and logical expressions; blocks; `if`/`else`; `while`; `for`;
-`print(expression);`; and top-level `return`. `print` writes one value and a
-newline. Variables without initializers use zero, false, or the null character
-as appropriate. `int` values widen to `float`; other implicit conversions are
-rejected. Functions, arrays, and JVM code generation are not implemented.
+The compiler supports `int`, `float`, `bool`, `char`, and `string` values;
+typed function declarations/calls (including recursion and `void` functions);
+typed arrays with literals, indexing, assignment, parameters, and return
+values; arithmetic, comparison and logical expressions; blocks; `if`/`else`;
+`while`; `for`; `print(expression);`; and top-level `return`. Functions must
+be declared at top level, and non-void functions must return a value on every
+path. Arrays use forms such as `int[] values = [1, 2, 3];`; an uninitialized
+array starts empty. Array length properties and dynamic array allocation are
+not implemented. `print` writes one value and a newline. Variables without
+initializers use their type's default value. `int` values widen to `float`;
+other implicit conversions are rejected.
 
 Compilation stops at the first lexical, parse, or semantic error and reports
-its source location. A valid program is interpreted. Runtime division by zero
-and programs exceeding the execution-step limit are runtime errors. The
-interpreter caps output at 64 KB.
+its source location. By default a valid program is interpreted. Interpreter
+division by zero, array bounds violations, recursion deeper than 256 calls,
+and programs exceeding the execution-step limit are runtime errors; interpreter
+output is capped at 64 KB.
+
+Pass `--compile <output-directory>` before the source path to generate
+`TriCoreGenerated.java` and `TriCoreGenerated.class`:
+
+```bat
+java\scripts\run-tricore-compiler.bat --compile java\build\generated java\valid\basic.tri
+java -cp java\build\generated TriCoreGenerated
+java\scripts\run-tricore-compiler.bat --json --compile java\build\generated java\valid\basic.tri
+```
+
+In compile mode the JSON result includes an `artifact` path and `output` is
+empty. The generated program is not run by the compiler command. The generated
+class does not include the interpreter's step, recursion, or output limits.
+Choose an output directory where replacing `TriCoreGenerated.java` and
+`TriCoreGenerated.class` is acceptable.
 
 ## Structured output for frontend/backend clients
 
@@ -151,15 +176,14 @@ result generation; it is not a full-project compile-time benchmark.
 
 The compiler command has the same `--json` option and returns `ok`, `source`,
 `durationMs`, `tokens`, and `output`. On failure, `error.phase` identifies
-`input`, `lexical`, `parse`, `semantic`, or `runtime`; source errors include
-`line` and `column`. A compiler failure returns an empty `tokens` array and
-empty `output`.
+`input`, `lexical`, `parse`, `semantic`, `runtime`, or `codegen`; source errors
+include `line` and `column`. A compiler failure returns an empty `tokens`
+array, empty `output`, and a `null` artifact. Successful compile mode returns
+the generated class path in `artifact`.
 
-The common result contract for other language modules should use the same
-top-level `ok`, `source`, `durationMs`, `tokens`, and `error` fields. C/C++
-output has not been normalized to this contract yet, and the browser UI does
-not invoke the scripts. A future backend adapter can expose these results to
-the frontend without parsing terminal text.
+The compiler's JSON result uses `ok`, `source`, `durationMs`, `tokens`,
+`output`, `artifact`, and `error`. Lexer JSON retains its token-result shape.
+The browser UI does not invoke these scripts.
 
 ## VS Code tasks
 
@@ -192,7 +216,8 @@ java\scripts\build.bat
 java\scripts\run.bat java\valid\basic_java.java
 ```
 
-The TriCore compiler processes `.tri`; the Java launcher compiles and executes
+The TriCore compiler processes `.tri`; its optional compile mode generates a
+JVM class through `javac`. The Java launcher separately compiles and executes
 `.java` using the installed JDK.
 
 The repository also has a local Node.js API for running one Java submission.

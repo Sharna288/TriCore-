@@ -6,6 +6,7 @@ public final class TriCoreLexerTest {
     public static void main(String[] args) throws Exception {
         scansKeywordsIdentifiersAndOperators();
         scansFullOperatorSetAndIdentifierBoundaries();
+        scansFunctionAndArraySyntaxTokens();
         scansExtendedLiteralsAndSkipsComments();
         scansCharacterLiterals();
         tracksSourcePositionAfterNewline();
@@ -72,6 +73,30 @@ public final class TriCoreLexerTest {
         assert identifiersAndNumbers.get(1).lexeme().equals("floatRate9");
         assert identifiersAndNumbers.get(3).type() == TriCoreLexer.TokenType.FLOAT_LITERAL;
         assert identifiersAndNumbers.get(3).lexeme().equals("12.5");
+    }
+
+    private static void scansFunctionAndArraySyntaxTokens() throws Exception {
+        List<TriCoreLexer.Token> tokens = TriCoreLexer.tokenize(
+                "string[] labels; void reset(int[] values) {}");
+        assert types(tokens).equals(List.of(
+                TriCoreLexer.TokenType.KEYWORD,
+                TriCoreLexer.TokenType.LEFT_BRACKET,
+                TriCoreLexer.TokenType.RIGHT_BRACKET,
+                TriCoreLexer.TokenType.IDENTIFIER,
+                TriCoreLexer.TokenType.SEMICOLON,
+                TriCoreLexer.TokenType.KEYWORD,
+                TriCoreLexer.TokenType.IDENTIFIER,
+                TriCoreLexer.TokenType.LEFT_PAREN,
+                TriCoreLexer.TokenType.KEYWORD,
+                TriCoreLexer.TokenType.LEFT_BRACKET,
+                TriCoreLexer.TokenType.RIGHT_BRACKET,
+                TriCoreLexer.TokenType.IDENTIFIER,
+                TriCoreLexer.TokenType.RIGHT_PAREN,
+                TriCoreLexer.TokenType.LEFT_BRACE,
+                TriCoreLexer.TokenType.RIGHT_BRACE,
+                TriCoreLexer.TokenType.EOF));
+        assert tokens.get(0).lexeme().equals("string");
+        assert tokens.get(5).lexeme().equals("void");
     }
 
     private static void scansExtendedLiteralsAndSkipsComments() throws Exception {

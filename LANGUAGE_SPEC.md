@@ -1,59 +1,80 @@
-# TriCore language specification (lexer subset)
+# TriCore Java language subset
 
-This document describes what the Java `TriCoreLexer` recognizes. It is a
-lexical subset, not a complete grammar or compiler specification. The C lexer
-is a separate implementation and has not yet been checked for full
-token-by-token parity.
+This describes the `.tri` syntax currently implemented by the Java lexer,
+parser, semantic analyzer, interpreter, and optional JVM code-generation path.
+It is not a claim that the separate C or C++ modules implement the same
+grammar.
 
-## Supported token groups
+## Types and values
 
-| Group | Current spellings |
-|---|---|
-| Keywords | `int`, `float`, `bool`, `char`, `if`, `else`, `while`, `for`, `return`, `print` |
-| Identifiers | ASCII letters or `_`, followed by ASCII letters, digits, or `_` |
-| Numbers | Decimal integers and decimal fractions with digits on both sides of `.` |
-| Boolean literals | `true`, `false` |
-| String literals | Double-quoted strings with `\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\0` escapes |
-| Arithmetic | `+`, `-`, `*`, `/`, `%` |
-| Assignment/comparison | `=`, `==`, `!=`, `<`, `<=`, `>`, `>=` |
-| Logical | `&&`, `||`, `!` |
-| Punctuation | `(`, `)`, `{`, `}`, `;`, `,` |
-| Comments | `//` to end of line and `/* ... */` block comments |
+- Scalar types: `int`, `float`, `bool`, `char`, and `string`.
+- One-dimensional typed arrays: `int[]`, `float[]`, `bool[]`, `char[]`, and
+  `string[]`.
+- Integer values widen to `float`; other implicit conversions are rejected.
+- Uninitialized scalars use `0`, `0.0`, `false`, `'\0'`, or `""`.
+- Uninitialized arrays are empty. Array literals infer element type from their
+  declaration, assignment target, function parameter, or return type.
 
-Whitespace and comments are skipped. CRLF and LF newlines update the 1-based
-line counter; tabs count as one column. Every token includes a 1-based line
-and column. An EOF token is appended after successful scanning. Empty or
-whitespace-only source files, missing/unreadable files, invalid characters,
-invalid string escapes, unclosed strings, and unclosed block comments produce
-errors.
+## Statements and expressions
 
-## Examples
+The Java implementation supports declarations, assignment, arithmetic,
+comparison and logical expressions, blocks, `if`/`else`, `while`, `for`,
+`print(expression);`, and `return`. Line and block comments are supported.
 
-Supported lexical input:
+Functions are declared at top level with a return type or `void`:
 
 ```tri
-bool active = true;
-for (int i = 0; i < 3; i = i + 1) {
-    // line comment
-    print("item\n");
+int sum(int left, int right) {
+    return left + right;
 }
-/* block comment */
+
+void showTotal() {
+    print(sum(2, 3));
+}
 ```
 
-Unsupported input example (the standalone `@` is reported as a lexical error):
+Non-void functions must return a value on every path. Functions support
+recursion, parameters, local scopes, and access to top-level variables.
+
+Arrays use a typed declaration and literal, with integer indexing:
 
 ```tri
-int value = 1 @ 2;
+int[] values = [10, 20, 30];
+values[1] = values[0] + 5;
+print(values[1]);
 ```
 
-## Current boundaries
+Arrays can be passed to and returned from functions. Only one-dimensional
+arrays and literal-based initialization are supported; there is no `.length`
+property or dynamic allocation syntax yet.
 
-- Character literals, arrays, function declarations, and other unlisted tokens
-  are not implemented by the Java lexer.
-- The lexer does not validate statement structure, variable declarations,
-  types, or program meaning.
-- A parser, semantic analyzer, and code generator/interpreter are future
-  stages. The `.java` files are handled by the separate JDK-backed launcher;
-  this lexer scans TriCore source and is not a Java-language lexer.
-- The C lexer currently uses a different, simpler text output and should be
-  aligned with the shared JSON result contract before frontend integration.
+## Execution and JVM output
+
+By default, the Java TriCore compiler interprets valid programs. It limits
+execution to 100,000 steps, 256 nested function calls, and 64 KB of output.
+Division by zero and out-of-bounds array access report runtime errors with
+source locations.
+
+The Java compiler can also generate `TriCoreGenerated.java` and
+`TriCoreGenerated.class` using the installed JDK compiler. This is Java-source
+translation followed by `javac`, not a direct JVM bytecode emitter. Generated
+classes are not subject to the interpreter's execution limits.
+
+## Lexer details
+
+The Java lexer recognizes the keywords `int`, `float`, `bool`, `char`,
+`string`, `void`, `if`, `else`, `while`, `for`, `return`, and `print`.
+Identifiers use ASCII letters or `_`, followed by ASCII letters, digits, or
+`_`. It recognizes decimal integers/fractions, boolean, character, and string
+literals, arithmetic/comparison/logical operators, brackets and punctuation.
+String and character escapes include `\"`, `\'`, `\\`, `\b`, `\f`, `\n`,
+`\r`, `\t`, and `\0`.
+
+Whitespace and comments are skipped. CRLF and LF newlines update 1-based line
+positions; tabs count as one column. An EOF token is appended after successful
+scanning. Empty or whitespace-only source files, missing/unreadable files,
+invalid characters, invalid escapes, unterminated strings, and unterminated
+block comments produce errors.
+
+The separate C lexer remains unchanged and is not guaranteed token-for-token
+parity with this Java implementation.

@@ -25,9 +25,53 @@ final class TriCoreParser {
     List<Statement> parse() throws ParseException {
         List<Statement> statements = new ArrayList<>();
         while (!isAtEnd()) {
-            statements.add(declaration());
+            statements.add(isFunctionDeclaration() ? functionDeclaration() : declaration());
         }
         return List.copyOf(statements);
+    }
+
+    private boolean isFunctionDeclaration() {
+        int offset = 1;
+        if (peek().lexeme().equals("void")) {
+            return lookAhead(offset).type() == TriCoreLexer.TokenType.IDENTIFIER
+                    && lookAhead(offset + 1).type() == TriCoreLexer.TokenType.LEFT_PAREN;
+        }
+        if (!isType(peek())) {
+            return false;
+        }
+        if (lookAhead(offset).type() == TriCoreLexer.TokenType.LEFT_BRACKET
+                && lookAhead(offset + 1).type() == TriCoreLexer.TokenType.RIGHT_BRACKET) {
+            offset += 2;
+        }
+        return lookAhead(offset).type() == TriCoreLexer.TokenType.IDENTIFIER
+                && lookAhead(offset + 1).type() == TriCoreLexer.TokenType.LEFT_PAREN;
+    }
+
+    private FunctionDeclaration functionDeclaration() throws ParseException {
+        TriCoreLexer.Token typeToken = advance();
+        Type returnType = parseType(typeToken, true);
+        TriCoreLexer.Token name = consume(TriCoreLexer.TokenType.IDENTIFIER,
+                "expected function name after return type");
+        consume(TriCoreLexer.TokenType.LEFT_PAREN, "expected '(' after function name");
+        List<Parameter> parameters = new ArrayList<>();
+        if (!check(TriCoreLexer.TokenType.RIGHT_PAREN)) {
+            do {
+                TriCoreLexer.Token parameterType = peek();
+                if (!isType(parameterType)) {
+                    throw error(parameterType, "expected parameter type");
+                }
+                Type type = parseType(advance(), false);
+                TriCoreLexer.Token parameterName = consume(
+                        TriCoreLexer.TokenType.IDENTIFIER, "expected parameter name");
+                parameters.add(new Parameter(type, parameterName.lexeme(),
+                        location(parameterName)));
+            } while (match(TriCoreLexer.TokenType.COMMA));
+        }
+        consume(TriCoreLexer.TokenType.RIGHT_PAREN, "expected ')' after parameters");
+        TriCoreLexer.Token openingBrace = consume(
+                TriCoreLexer.TokenType.LEFT_BRACE, "expected '{' before function body");
+        return new FunctionDeclaration(returnType, name.lexeme(), parameters,
+                block(openingBrace), location(typeToken));
     }
 
     private Statement declaration() throws ParseException {
@@ -40,7 +84,7 @@ final class TriCoreParser {
     private VariableDeclaration variableDeclaration(boolean consumeSemicolon)
             throws ParseException {
         TriCoreLexer.Token typeToken = advance();
-        Type type = parseType(typeToken);
+        Type type = parseType(typeToken, false);
         TriCoreLexer.Token name = consume(TriCoreLexer.TokenType.IDENTIFIER,
                 "expected variable name after type");
         Expression initializer = null;
@@ -155,8 +199,8 @@ final class TriCoreParser {
         if (match(TriCoreLexer.TokenType.ASSIGN)) {
             TriCoreLexer.Token equals = previous();
             Expression value = assignment();
-            if (expression instanceof Variable variable) {
-                return new Assignment(variable.name(), value, location(equals));
+            if (expression instanceof Variable || expression instanceof ArrayAccess) {
+                return new Assignment(expression, value, location(equals));
             }
             throw error(equals, "invalid assignment target");
         }
@@ -259,7 +303,37 @@ final class TriCoreParser {
         }
         if (match(TriCoreLexer.TokenType.IDENTIFIER)) {
             TriCoreLexer.Token token = previous();
-            return new Variable(token.lexeme(), location(token));
+            Expression expression = new Variable(token.lexeme(), location(token));
+            if (match(TriCoreLexer.TokenType.LEFT_PAREN)) {
+                List<Expression> arguments = new ArrayList<>();
+                if (!check(TriCoreLexer.TokenType.RIGHT_PAREN)) {
+                    do {
+                        arguments.add(expression());
+                    } while (match(TriCoreLexer.TokenType.COMMA));
+                }
+                consume(TriCoreLexer.TokenType.RIGHT_PAREN,
+                        "expected ')' after function arguments");
+                expression = new Call(token.lexeme(), arguments, location(token));
+            }
+            while (match(TriCoreLexer.TokenType.LEFT_BRACKET)) {
+                Expression index = expression();
+                consume(TriCoreLexer.TokenType.RIGHT_BRACKET,
+                        "expected ']' after array index");
+                expression = new ArrayAccess(expression, index, location(token));
+            }
+            return expression;
+        }
+        if (match(TriCoreLexer.TokenType.LEFT_BRACKET)) {
+            TriCoreLexer.Token opening = previous();
+            List<Expression> elements = new ArrayList<>();
+            if (!check(TriCoreLexer.TokenType.RIGHT_BRACKET)) {
+                do {
+                    elements.add(expression());
+                } while (match(TriCoreLexer.TokenType.COMMA));
+            }
+            consume(TriCoreLexer.TokenType.RIGHT_BRACKET,
+                    "expected ']' after array literal");
+            return new ArrayLiteral(elements, location(opening));
         }
         if (match(TriCoreLexer.TokenType.LEFT_PAREN)) {
             Expression expression = expression();
@@ -305,20 +379,40 @@ final class TriCoreParser {
         };
     }
 
-    private Type parseType(TriCoreLexer.Token token) throws ParseException {
-        return switch (token.lexeme()) {
+    private Type parseType(TriCoreLexer.Token token, boolean allowVoid) throws ParseException {
+        Type type = switch (token.lexeme()) {
             case "int" -> Type.INT;
             case "float" -> Type.FLOAT;
             case "bool" -> Type.BOOL;
             case "char" -> Type.CHAR;
+            case "string" -> Type.STRING;
+            case "void" -> {
+                if (!allowVoid) {
+                    throw error(token, "void is only valid as a function return type");
+                }
+                yield Type.VOID;
+            }
             default -> throw error(token, "expected a variable type");
         };
+        if (match(TriCoreLexer.TokenType.LEFT_BRACKET)) {
+            consume(TriCoreLexer.TokenType.RIGHT_BRACKET, "expected ']' in array type");
+            if (type == Type.VOID) {
+                throw error(token, "void arrays are not supported");
+            }
+            return Type.arrayOf(type);
+        }
+        return type;
     }
 
     private boolean isType(TriCoreLexer.Token token) {
         return token.type() == TriCoreLexer.TokenType.KEYWORD
                 && (token.lexeme().equals("int") || token.lexeme().equals("float")
-                        || token.lexeme().equals("bool") || token.lexeme().equals("char"));
+                        || token.lexeme().equals("bool") || token.lexeme().equals("char")
+                        || token.lexeme().equals("string"));
+    }
+
+    private TriCoreLexer.Token lookAhead(int offset) {
+        return tokens.get(Math.min(current + offset, tokens.size() - 1));
     }
 
     private boolean matchKeyword(String keyword) {
