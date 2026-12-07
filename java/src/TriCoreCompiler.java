@@ -80,7 +80,8 @@ public final class TriCoreCompiler {
             if (outputDirectory == null) {
                 output = new TriCoreInterpreter().execute(program).output();
             } else {
-                artifact = compileProgram(program, outputDirectory).toString();
+                artifact = compileProgram(
+                        new TriCoreOptimizer().optimize(program), outputDirectory).toString();
             }
         } catch (TriCoreLexer.SourceInputException error) {
             failure = new Failure("input", error.getMessage(), null, 2);

@@ -30,6 +30,8 @@ java/
 - `src/TriCoreParser.java` builds an AST and reports syntax errors.
 - `src/TriCoreSemanticAnalyzer.java` checks declarations, scopes, expression
   types, assignments, and boolean conditions before execution.
+- `src/TriCoreOptimizer.java` performs a conservative constant-folding pass on
+  the checked AST before JVM source generation.
 - `src/TriCoreInterpreter.java` evaluates checked programs and bounds execution
   to 100,000 steps, 256 nested function calls, and 64 KB of output.
 - `src/TriCoreCodeGenerator.java` translates checked ASTs to Java source for
@@ -130,8 +132,9 @@ division by zero, array bounds violations, recursion deeper than 256 calls,
 and programs exceeding the execution-step limit are runtime errors; interpreter
 output is capped at 64 KB.
 
-Pass `--compile <output-directory>` before the source path to generate
-`TriCoreGenerated.java` and `TriCoreGenerated.class`:
+Pass `--compile <output-directory>` before the source path to fold safe literal
+expressions, then generate `TriCoreGenerated.java` and
+`TriCoreGenerated.class`:
 
 ```bat
 java\scripts\run-tricore-compiler.bat --compile java\build\generated java\valid\basic.tri
@@ -221,7 +224,15 @@ JVM class through `javac`. The Java launcher separately compiles and executes
 `.java` using the installed JDK.
 
 The repository also has a local Node.js API for running one Java submission.
-It expects `public class Main`, supports optional stdin, and can be started
-from the repository root with `node backend/server.js`. Run its focused tests
-with `node --test backend/tests/java.test.js`. This API is not a sandbox and
-must not be exposed publicly.
+Send `POST /api/run` a JSON request with `language: "java"`, string `code`, and
+optional string `stdin`; submissions must define `Main`. The response contains
+`language`, `compile` (`success`, `stdout`, `stderr`, `exitCode`), `run`
+(`stdout`, `stderr`, `exitCode`, `signal`, `timedOut`, `durationMs`) or `null`,
+and `error` or `null`. The API enforces a 100 KB request limit, 64 KB of
+source, 16 KB of stdin, a 10-second compile timeout, a 5-second run timeout,
+64 KB per output stream, and a 256 MB Java heap; it allows three concurrent
+runs and ten runs per minute. It closes stdin at EOF, returns compiler
+diagnostics for compile failures, marks runtime timeouts, and removes its
+temporary directory after each run. Run its focused tests with
+`node --test backend/tests/java.test.js`. These are development safeguards,
+not a secure sandbox; do not expose this API publicly.

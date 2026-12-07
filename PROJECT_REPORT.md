@@ -9,15 +9,17 @@ areas so contributions can be developed and verified independently.
 ## Current implementation
 
 - **Java TriCore compiler:** lexes, parses, and type-checks functions, arrays,
-  scopes, and expressions. It can interpret checked programs or generate Java
-  source and JVM `.class` files through `javac`; JSON output includes compiler
-  diagnostics and generated artifact paths.
+  scopes, and expressions. It can interpret checked programs or run a separate
+  constant-folding pass before generating Java source and JVM `.class` files
+  through `javac`; JSON output includes compiler diagnostics and generated
+  artifact paths.
 - **Java launcher:** invokes the installed JDK's `javac` and `java` to compile
   and execute Java examples. It does not compile TriCore programs.
 - **Java run API:** a local Node.js endpoint compiles and runs `public class
   Main` Java submissions, with stdin, compile diagnostics, runtime status,
-  timeouts, output caps, and focused runner tests. It currently supports only
-  the Java API route; C and C++ runner integration is not included.
+  timeouts, output caps, temporary-directory cleanup, and fixture-backed
+  runner tests. It currently supports only the Java API route; C and C++
+  runner integration is not included.
 - **C lexer:** Flex/GCC scripts build and run a basic lexer on `.tri` samples.
 - **C++ module:** reserved for the team contribution; implementation/build
   instructions are not yet present.

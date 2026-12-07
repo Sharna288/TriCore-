@@ -57,8 +57,11 @@ source locations.
 
 The Java compiler can also generate `TriCoreGenerated.java` and
 `TriCoreGenerated.class` using the installed JDK compiler. This is Java-source
-translation followed by `javac`, not a direct JVM bytecode emitter. Generated
-classes are not subject to the interpreter's execution limits.
+translation followed by `javac`, not a direct JVM bytecode emitter. In
+`--compile` mode, a separate conservative optimizer folds constant literal
+expressions before Java source generation; it leaves division-by-zero
+expressions untouched so they remain runtime errors. Generated classes are not
+subject to the interpreter's execution limits.
 
 ## Lexer details
 
