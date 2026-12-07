@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0d111b">
+    <title>TriCore | Online Code Runner</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="site-header">
+        <a class="brand" href="./" aria-label="TriCore Code Runner home">
+          <span class="brand-mark" aria-hidden="true">T</span>
+          <span class="brand-copy">
+            <span class="brand-name">TriCore</span>
+            <span class="brand-caption">ONLINE CODE RUNNER</span>
+          </span>
+        </a>
+
+        <div class="language-control">
+          <label for="language-select">Language</label>
+          <select id="language-select" name="language">
+            <option value="c">C</option>
+            <option value="cpp">C++</option>
+            <option value="java">Java</option>
+          </select>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">WRITE · RUN · INSPECT</p>
+            <h1 id="page-title">A clean space to <span>run your code.</span></h1>
+            <p class="intro-copy">Build a small program, provide input, and see every result in one place.</p>
+          </div>
+          <div class="runtime-pill"><span class="pulse-dot" aria-hidden="true"></span> Ready to run</div>
+        </section>
+
+        <div class="workspace-grid">
+          <section class="panel editor-panel" aria-labelledby="editor-title">
+            <form id="run-form">
+              <div class="panel-heading editor-heading">
+                <div>
+                  <p class="eyebrow">SOURCE</p>
+                  <h2 id="editor-title">Code editor</h2>
+                </div>
+                <span class="language-chip" id="language-chip">C</span>
+              </div>
+
+              <label class="visually-hidden" for="code-editor">Source code</label>
+              <textarea
+                id="code-editor"
+                name="code"
+                class="code-editor"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                wrap="off"
+                aria-describedby="editor-hint template-status"
+                disabled
+              ></textarea>
+
+              <div class="editor-meta">
+                <span id="template-status" class="template-status" role="status">Loading C template…</span>
+                <span id="editor-hint" class="shortcut-hint"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> to run</span>
+              </div>
+
+              <div class="input-section">
+                <label for="stdin-input">Input <span>(stdin)</span></label>
+                <textarea
+                  id="stdin-input"
+                  name="stdin"
+                  class="stdin-editor"
+                  rows="4"
+                  spellcheck="false"
+                  placeholder="Type input your program should read…"
+                  aria-label="Input for the program's standard input"
+                ></textarea>
+              </div>
+
+              <div class="form-footer">
+                <p class="footer-note">Your output appears in the panel beside this editor.</p>
+                <button id="run-button" class="run-button" type="submit" disabled>
+                  <span class="run-icon" aria-hidden="true">▶</span>
+                  <span id="run-button-label">Run code</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel output-panel" aria-labelledby="output-title">
+            <div class="panel-heading output-heading">
+              <div>
+                <p class="eyebrow">RESULTS</p>
+                <h2 id="output-title">Output</h2>
+              </div>
+              <span class="output-indicator"><span class="indicator-dot" aria-hidden="true"></span> Console</span>
+            </div>
+
+            <p id="run-status" class="run-status" role="status" aria-live="polite">Run your code to see the result.</p>
+
+            <section id="compile-section" class="output-section" aria-labelledby="compile-title">
+              <div class="output-section-heading">
+                <h3 id="compile-title">Compiler output</h3>
+                <span class="section-tag">BUILD</span>
+              </div>
+              <pre id="compile-output" class="output-content">No compiler output yet.</pre>
+            </section>
+
+            <section class="output-section" aria-labelledby="program-title">
+              <div class="output-section-heading">
+                <h3 id="program-title">Program output</h3>
+                <span class="section-tag">STDOUT</span>
+              </div>
+              <pre id="program-output" class="output-content">No program output yet.</pre>
+            </section>
+
+            <section id="errors-section" class="output-section errors-section" aria-labelledby="errors-title">
+              <div class="output-section-heading">
+                <h3 id="errors-title">Errors</h3>
+                <span class="section-tag">STDERR</span>
+              </div>
+              <pre id="error-output" class="output-content error-content">No errors.</pre>
+            </section>
+
+            <div class="output-footnote">
+              <span class="footnote-mark" aria-hidden="true">i</span>
+              <p>Compiler diagnostics and runtime output are shown separately.</p>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <span>TriCore Code Runner</span>
+        <span>Single-file programs · C · C++ · Java</span>
+      </footer>
+    </div>
+  </body>
+</html>
