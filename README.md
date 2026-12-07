@@ -52,40 +52,29 @@ On Windows, `.bat` scripts are provided for Java, C, and C++ components.
 
 ## Quick start
 
-### 1. Start the code-runner API
+### Start the full application
 
-The frontend is configured to use port `3001`. Open a terminal at the
-repository root and run:
+The backend serves both the frontend and `/api/run` from one origin. Open a
+terminal at the repository root and run:
 
 ```powershell
-$env:PORT = "3001"
 node backend/server.js
 ```
 
-The API listens on `127.0.0.1:3001`.
-
-### 2. Open the browser frontend
-
-Serve the frontend with a static HTTP server because browser template loading
-uses `fetch`:
-
-```powershell
-python -m http.server 5500 --directory frontend
-```
-
-Then open `http://127.0.0.1:5500/`. Choose C, C++, or Java, edit the source,
-optionally provide stdin, and press **Run code**.
+Open `http://127.0.0.1:3000/`. Choose C, C++, or Java, edit the source,
+optionally provide stdin, and press **Run**. Templates and API requests use the
+same origin, so no separate static server or cross-origin setup is needed.
 
 The API also accepts direct HTTP requests:
 
 ```powershell
 $body = @{
-  language = "c"
-  code = "#include <stdio.h>`nint main(void) { puts(`"Hello`"); return 0; }"
+  language = "cpp"
+  code = "#include <iostream>`nint main() { std::cout << `"Hello`"; }"
   stdin = ""
 } | ConvertTo-Json
 
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:3001/api/run" `
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:3000/api/run" `
   -ContentType "application/json" -Body $body
 ```
 
